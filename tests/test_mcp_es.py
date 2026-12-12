@@ -4,23 +4,11 @@ import sys
 import json
 import pathlib
 import hashlib
+import tempfile
 from uuid import uuid4
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-
-# Isolate tests from the existing demonstration index.
-os.environ["ELASTIC_INDEX"] = f"lab01_excerpts_test_{uuid4().hex[:8]}"
-os.environ["WORKSPACE"] = str(ROOT / "workspace")
-
-from workspace.mcp_es_server import (
-    ES,
-    INDEX,
-    WORKSPACE,
-    upsert_excerpts,
-    search_excerpts,
-    count_excerpts,
-)
 
 passed = 0
 failed = 0
@@ -38,19 +26,26 @@ def check(name, condition):
 
 
 def test():
-    catalog = json.loads(
-        (WORKSPACE / "catalog.json").read_text(
-            encoding="utf-8"
-        )
-    )
-
-    document = next(
-        d for d in catalog
-        if d["current_path"] == "data/courses/neural_networks.md"
-    )
-
+    # Create an independent fixture; never read the demonstration catalog.
+    data = b"# Neural Networks\n\nNeural networks learn representations.\nEvaluation uses held-out data.\n"
+    document = {
+        "document_id": str(uuid4()),
+        "original_path": "input/neural_networks.md",
+        "current_path": "data/courses/neural_networks.md",
+        "title": "Neural Networks",
+        "category": "courses",
+        "content_hash": hashlib.sha256(data).hexdigest(),
+        "classification_confidence": "high",
+        "classification_reason": "Synthetic course fixture",
+        "indexing_status": "not_indexed",
+        "note": "",
+    }
     source = WORKSPACE / document["current_path"]
-    data = source.read_bytes()
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(data)
+    (WORKSPACE / "catalog.json").write_text(
+        json.dumps([document], indent=2), encoding="utf-8"
+    )
     lines = data.decode("utf-8").splitlines()
 
     excerpt = {
@@ -226,21 +221,34 @@ def test():
 
 
 if __name__ == "__main__":
-    print(f"Temporary test index: {INDEX}")
+    with tempfile.TemporaryDirectory(prefix="lab01_mcp_test_") as tmp:
+        test_index = f"lab01_excerpts_test_{uuid4().hex}"
+        os.environ["ELASTIC_INDEX"] = test_index
+        os.environ["WORKSPACE"] = tmp
 
-    try:
-        test()
-    finally:
-        if INDEX.startswith("lab01_excerpts_test_"):
-            ES.indices.delete(
-                index=INDEX,
-                ignore_unavailable=True,
-            )
-            print(f"Temporary index deleted: {INDEX}")
+        # Import only after setting the isolated environment.
+        from workspace.mcp_es_server import (
+            ES, INDEX, WORKSPACE, upsert_excerpts,
+            search_excerpts, count_excerpts,
+        )
 
+        if INDEX != test_index or WORKSPACE != pathlib.Path(tmp).resolve():
+            raise RuntimeError("Test isolation failed; refusing to run")
+
+        print(f"Temporary test workspace: {WORKSPACE}")
+        print(f"Temporary test index: {INDEX}")
+        try:
+            test()
+        finally:
+            try:
+                ES.indices.delete(index=test_index, ignore_unavailable=True)
+                print(f"Temporary index deleted: {test_index}")
+            finally:
+                ES.close()
+
+    print("Temporary workspace removed.")
     print("\n========== TEST SUMMARY ==========")
     print(f"Passed: {passed}")
     print(f"Failed: {failed}")
     print(f"Total:  {passed + failed}")
-
     sys.exit(1 if failed else 0)
