@@ -201,6 +201,8 @@ class WriteArgs(BaseModel):
 
 def write_tool(path: str, content: str, mode: str = "overwrite") -> dict:
     try:
+        if mode not in ("overwrite", "append"):
+            raise ValueError("mode must be overwrite or append")
         p = _safe(path)
 
         catalog_path = (WORKSPACE / "catalog.json").resolve()
@@ -273,7 +275,14 @@ def move_tool(
     try:
         src = _safe(source)
         dst = _safe(destination)
+        source_parts = src.relative_to(WORKSPACE).parts
+        destination_parts = dst.relative_to(WORKSPACE).parts
 
+        if len(source_parts) < 2 or source_parts[0] not in ("input", "data"):
+            raise ValueError("source must be a document inside input/ or data/")
+
+        if len(destination_parts) < 2 or destination_parts[0] != "data":
+            raise ValueError("destination must be inside data/")
         if not src.is_file():
             return {"ok": False, "error": f"source not a file: {source}"}
 
