@@ -6,6 +6,7 @@ import re
 import uuid
 import hashlib
 import json
+from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -20,47 +21,48 @@ SKILLS_DIR = WORKSPACE / "skills"
 
 def _normalize(path: str) -> str:
     p = str(path).strip().replace("\\", "/")
-    while p.startswith("./"):
-        p = p[2:]
-    p = p.lstrip("/")
-    pl = p.lower()
-    if pl == "workspace" or pl.startswith("workspace/"):
-        raise ValueError(
-            "paths are workspace-relative: use 'input/foo.md', not 'workspace/input/foo.md'"
-        )
-    while "//" in p:
-        p = p.replace("//", "/")
-    return p.rstrip("/") or "."
+    if p.startswith("/") or pathlib.PureWindowsPath(p).drive:
+        raise ValueError("absolute paths are forbidden")
+    parts = pathlib.PurePosixPath(p).parts
+    if ".." in parts:
+        raise PermissionError("parent-directory traversal is forbidden")
+    if parts and parts[0].lower() == "workspace":
+        raise ValueError("use workspace-relative paths without workspace/ prefix")
+    return pathlib.PurePosixPath(p).as_posix()
 
 
 def _safe(path: str) -> pathlib.Path:
-    norm = _normalize(path).replace("\\", "/")
-    candidate = pathlib.Path(norm)
-
-    p = (
-        candidate.resolve()
-        if candidate.is_absolute()
-        else (WORKSPACE / candidate).resolve()
-    )
-
-    try:
-        rel = p.relative_to(WORKSPACE)
-    except ValueError:
-        print("[PATH DEBUG]")
-        print("Original path:", repr(path))
-        print("Normalized path:", repr(norm))
-        print("WORKSPACE:", repr(str(WORKSPACE)))
-        print("CWD:", repr(str(pathlib.Path.cwd())))
-        print("Resolved path:", repr(str(p)))
-        raise PermissionError(f"path escapes workspace: {path}")
-
-    if rel.parts and rel.parts[0].lower() == "workspace":
-        raise PermissionError(
-            f"paths are workspace-relative; do not prefix with 'workspace/': {path}"
-        )
-
+    p = (WORKSPACE / _normalize(path)).resolve()
+    p.relative_to(WORKSPACE)
     return p
 
+
+def _children(base, recursive):
+    # Do not follow symlink directories or inspect external link targets.
+    for child in sorted(base.iterdir(), key=lambda p: p.name):
+        if child.is_symlink():
+            continue
+        child = _safe(child.relative_to(WORKSPACE).as_posix())
+        yield child
+        if recursive and child.is_dir():
+            yield from _children(child, True)
+
+
+def _bounded_lines(lines):
+    out, remaining = [], MAX_OUTPUT_CHARS // 2
+    for line in lines:
+        if remaining <= 0:
+            return out, True
+        if len(line) + 1 > remaining:
+            out.append(line[:max(0, remaining - 1)])
+            return out, True
+        out.append(line)
+        remaining -= len(line) + 1
+    return out, False
+
+
+def _validation_error(error):
+    return json.dumps({"ok": False, "error": "invalid tool arguments"})
 
 def _rel(p: pathlib.Path) -> str:
     try:
@@ -100,29 +102,33 @@ class HeadTailArgs(BaseModel):
 
 def head_tool(path: str, n: int) -> dict:
     try:
+        if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+            raise ValueError("n must be a positive integer")
         p = _safe(path)
         if not p.is_file():
-            return {"ok": False, "error": f"not a file: {path}"}
-        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-        sel = lines[:n]
-        text, trunc = _truncate("\n".join(sel))
-        return {"ok": True, "path": _rel(p), "n": n, "lines": sel, "text": text, "truncated": trunc}
+            raise ValueError(f"not a file: {path}")
+        with p.open(encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+        sel, trunc = _bounded_lines(lines[:n])
+        return {"ok": True, "path": _rel(p), "n": n, "lines": sel,
+                "text": "\n".join(sel), "truncated": trunc}
     except Exception as e:
         return {"ok": False, "error": str(e)}
-
 
 def tail_tool(path: str, n: int) -> dict:
     try:
+        if not isinstance(n, int) or isinstance(n, bool) or n <= 0:
+            raise ValueError("n must be a positive integer")
         p = _safe(path)
         if not p.is_file():
-            return {"ok": False, "error": f"not a file: {path}"}
-        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-        sel = lines[-n:] if n <= len(lines) else lines[:]
-        text, trunc = _truncate("\n".join(sel))
-        return {"ok": True, "path": _rel(p), "n": n, "lines": sel, "text": text, "truncated": trunc}
+            raise ValueError(f"not a file: {path}")
+        with p.open(encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+        sel, trunc = _bounded_lines(lines[-n:] if n <= len(lines) else lines[:])
+        return {"ok": True, "path": _rel(p), "n": n, "lines": sel,
+                "text": "\n".join(sel), "truncated": trunc}
     except Exception as e:
         return {"ok": False, "error": str(e)}
-
 
 class GrepArgs(BaseModel):
     pattern: str
@@ -133,31 +139,30 @@ class GrepArgs(BaseModel):
 
 def grep_tool(pattern: str, path: str, recursive: bool = True, max_matches: int = 50) -> dict:
     try:
+        if not 1 <= max_matches <= 500:
+            raise ValueError("max_matches must be between 1 and 500")
         base = _safe(path)
         if not base.exists():
-            return {"ok": False, "error": f"missing: {path}"}
-        files = [base] if base.is_file() else (
-            sorted([f for f in base.rglob("*") if f.is_file()]) if recursive
-            else sorted([f for f in base.iterdir() if f.is_file()])
-        )
-        matches, truncated = [], False
+            raise ValueError(f"missing: {path}")
+        files = [base] if base.is_file() else _children(base, recursive)
+        matches, used = [], 0
         for f in files:
-            try:
-                lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
-            except Exception:
+            if not f.is_file():
                 continue
-            for i, line in enumerate(lines, start=1):
-                if pattern in line:
-                    if len(matches) >= max_matches:
-                        truncated = True
-                        break
-                    matches.append({"path": _rel(f), "line": i, "text": line})
-            if truncated:
-                break
-        return {"ok": True, "pattern": pattern, "matches": matches, "truncated": truncated}
+            with f.open(encoding="utf-8", errors="replace") as stream:
+                for i, line in enumerate(stream, 1):
+                    line = line.rstrip("\r\n")
+                    if pattern not in line:
+                        continue
+                    item = {"path": _rel(f), "line": i, "text": line}
+                    cost = len(json.dumps(item, ensure_ascii=False)) + 2
+                    if len(matches) >= max_matches or used + cost > MAX_OUTPUT_CHARS:
+                        return {"ok": True, "pattern": pattern[:500], "matches": matches, "truncated": True}
+                    matches.append(item)
+                    used += cost
+        return {"ok": True, "pattern": pattern[:500], "matches": matches, "truncated": False}
     except Exception as e:
         return {"ok": False, "error": str(e)}
-
 
 class LsArgs(BaseModel):
     path: str = Field(".", description="workspace-relative directory path")
@@ -168,25 +173,24 @@ def ls_tool(path: str = ".", recursive: bool = False) -> dict:
     try:
         p = _safe(path)
         if not p.is_dir():
-            return {"ok": False, "error": f"not a directory: {path}"}
-        if recursive:
-            entries = []
-            for child in sorted(p.rglob("*")):
-                if child.is_file():
-                    entries.append({"path": _rel(child), "type": "file", "size": child.stat().st_size})
-                else:
-                    entries.append({"path": _rel(child), "type": "dir", "size": None})
-            return {"ok": True, "path": _rel(p), "recursive": True, "entries": entries}
-        entries = []
-        for child in sorted(p.iterdir(), key=lambda x: (x.is_file(), x.name)):
-            if child.is_dir():
-                entries.append({"name": child.name, "type": "dir", "size": None})
-            else:
-                entries.append({"name": child.name, "type": "file", "size": child.stat().st_size})
-        return {"ok": True, "path": _rel(p), "recursive": False, "entries": entries}
+            raise ValueError(f"not a directory: {path}")
+        entries, used, truncated = [], 0, False
+        for child in _children(p, recursive):
+            if not (child.is_file() or child.is_dir()):
+                continue
+            item = {"path" if recursive else "name": _rel(child) if recursive else child.name,
+                    "type": "dir" if child.is_dir() else "file",
+                    "size": None if child.is_dir() else child.stat().st_size}
+            cost = len(json.dumps(item, ensure_ascii=False)) + 2
+            if used + cost > MAX_OUTPUT_CHARS:
+                truncated = True
+                break
+            entries.append(item)
+            used += cost
+        return {"ok": True, "path": _rel(p), "recursive": recursive,
+                "entries": entries, "truncated": truncated}
     except Exception as e:
         return {"ok": False, "error": str(e)}
-
 
 class WriteArgs(BaseModel):
     path: str
@@ -283,7 +287,7 @@ def move_tool(
         content_hash = hashlib.sha256(data).hexdigest()
 
         source_rel = _rel(src).replace("\\", "/")
-        catalog_path = WORKSPACE / "catalog.json"
+        catalog_path = _safe("catalog.json")
 
         # Reuse the existing document ID if this file is already catalogued.
         existing_record = None
@@ -343,59 +347,93 @@ class WebFetchArgs(BaseModel):
 
 def web_fetch_tool(url: str) -> dict:
     try:
-        with httpx.Client(timeout=5.0, follow_redirects=True) as c:
-            r = c.get(url)
-            text = r.text[:MAX_WEB_BYTES]
-            return {"ok": r.is_success, "original_url": url, "final_url": str(r.url),
-                    "status": r.status_code, "text": text,
-                    "truncated": len(r.text) > MAX_WEB_BYTES}
+        if urlsplit(url).scheme not in ("http", "https"):
+            raise ValueError("only HTTP and HTTPS URLs are allowed")
+        with httpx.Client(timeout=5.0, follow_redirects=True, max_redirects=5) as c:
+            with c.stream("GET", url) as r:
+                body = bytearray()
+                truncated = False
+                for chunk in r.iter_bytes(chunk_size=8192):
+                    remaining = MAX_WEB_BYTES - len(body)
+                    body.extend(chunk[:remaining])
+                    if len(chunk) > remaining:
+                        truncated = True
+                        break
+                text = body.decode(r.encoding or "utf-8", errors="replace")
+                text, text_truncated = _truncate(text)
+                result = {"ok": r.is_success, "original_url": url, "final_url": str(r.url),
+                          "status": r.status_code, "text": text,
+                          "truncated": truncated or text_truncated}
+                if not r.is_success:
+                    result["error"] = f"HTTP {r.status_code}"
+                return result
     except httpx.TimeoutException:
         return {"ok": False, "original_url": url, "error": "timeout"}
     except Exception as e:
         return {"ok": False, "original_url": url, "error": str(e)}
 
-
 file_tools = [
-    StructuredTool.from_function(cat_tool,   name="cat",  description="Read a text file from workspace.", args_schema=CatArgs),
-    StructuredTool.from_function(head_tool,  name="head", description="First n lines of a file.", args_schema=HeadTailArgs),
-    StructuredTool.from_function(tail_tool,  name="tail", description="Last n lines of a file.", args_schema=HeadTailArgs),
-    StructuredTool.from_function(grep_tool,  name="grep", description="Literal substring search.", args_schema=GrepArgs),
-    StructuredTool.from_function(ls_tool,    name="ls",   description="List a directory. Set recursive=True to walk descendants.", args_schema=LsArgs),
-    StructuredTool.from_function(write_tool, name="write",description="Write UTF-8 text to a file (creates parents). Mode 'overwrite' or 'append'.", args_schema=WriteArgs),
-    StructuredTool.from_function(move_tool, name="move", description=("Move a file without overwriting. Returns document_id and content_hash. For organization tasks, also provide classification_confidence (high, medium, or low) and classification_reason based on inspected content."), args_schema=MoveArgs,),
-    StructuredTool.from_function(web_fetch_tool, name="web_fetch", description="Fetch a known text/HTML URL.", args_schema=WebFetchArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=cat_tool,   name="cat",  description="Read a text file from workspace.", args_schema=CatArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=head_tool,  name="head", description="First n lines of a file.", args_schema=HeadTailArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=tail_tool,  name="tail", description="Last n lines of a file.", args_schema=HeadTailArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=grep_tool,  name="grep", description="Literal substring search.", args_schema=GrepArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=ls_tool,    name="ls",   description="List a directory. Set recursive=True to walk descendants.", args_schema=LsArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=write_tool, name="write",description="Write UTF-8 text to a file (creates parents). Mode 'overwrite' or 'append'.", args_schema=WriteArgs),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=move_tool, name="move", description=("Move a file without overwriting. Returns document_id and content_hash. For organization tasks, also provide classification_confidence (high, medium, or low) and classification_reason based on inspected content."), args_schema=MoveArgs,),
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=web_fetch_tool, name="web_fetch", description="Fetch a known text/HTML URL.", args_schema=WebFetchArgs),
 ]
 
 
 def list_skills() -> dict:
-    out = []
-    for p in sorted(SKILLS_DIR.glob("*/SKILL.md")):
-        txt = p.read_text(encoding="utf-8")
-        m = re.match(r"---\nname: (.+?)\ndescription: (.+?)\n---", txt, re.S)
-        if m:
-            out.append({"name": m.group(1), "description": m.group(2), "path": _rel(p)})
-        else:
-            out.append({"path": _rel(p)})
-    return {"ok": True, "skills": out}
-
+    try:
+        out = []
+        root = _safe("skills")
+        for folder in _children(root, False):
+            if not folder.is_dir():
+                continue
+            p = folder / "SKILL.md"
+            if p.is_symlink() or not p.is_file():
+                continue
+            p = _safe(p.relative_to(WORKSPACE).as_posix())
+            with p.open(encoding="utf-8") as f:
+                txt = f.read(MAX_OUTPUT_CHARS + 1)
+            m = re.match(r"---\nname: (.+?)\ndescription: (.+?)\n---", txt, re.S)
+            if m:
+                out.append({"name": m.group(1), "description": m.group(2), "path": _rel(p)})
+        return {"ok": True, "skills": out}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 class LoadSkillArgs(BaseModel):
     name: str = Field(..., description="skill directory name, e.g. 'organize-files'")
 
 
 def load_skill(name: str) -> dict:
-    p = SKILLS_DIR / name / "SKILL.md"
-    if not p.is_file():
-        return {"ok": False, "error": f"unknown skill: {name}"}
-    return {"ok": True, "name": name, "content": p.read_text(encoding="utf-8")}
-
+    try:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise ValueError("invalid skill directory name")
+        root = _safe("skills")
+        p = root / name / "SKILL.md"
+        if p.parent.is_symlink() or p.is_symlink():
+            raise PermissionError("symbolic link skills are forbidden")
+        p = _safe(p.relative_to(WORKSPACE).as_posix())
+        p.relative_to(root)
+        if not p.is_file():
+            raise ValueError(f"unknown skill: {name}")
+        with p.open(encoding="utf-8") as f:
+            content = f.read(MAX_OUTPUT_CHARS + 1)
+        if len(content) > MAX_OUTPUT_CHARS:
+            raise ValueError("skill exceeds output limit")
+        return {"ok": True, "name": name, "content": content}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 skill_tools = [
-    StructuredTool.from_function(
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=
         list_skills, name="list_skills",
         description="List skill name+description metadata. Call this first to see which skills exist.",
     ),
-    StructuredTool.from_function(
+    StructuredTool.from_function(handle_validation_error=_validation_error, func=
         load_skill, name="load_skill",
         description="Load the full SKILL.md procedure for a named skill.",
         args_schema=LoadSkillArgs,
