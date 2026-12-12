@@ -1,0 +1,3 @@
+# Hybrid notes
+
+This document mixes course content (BM25, nDCG) with project planning (deadlines, owner Alice).

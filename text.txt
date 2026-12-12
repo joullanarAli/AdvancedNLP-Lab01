@@ -1,0 +1,7 @@
+Look at input. What documents are there? Organize them by topic in data.
+What is in the projects folder now? Move the search note to the courses folder.
+Select useful excerpts about search and save them with metadata in Elastic.
+I added two files. Inspect and organize only the new ones.
+List input and each of its subdirectories.
+Read the three files in input/courses and tell me the topic of each.
+Move those three files into data/courses/.

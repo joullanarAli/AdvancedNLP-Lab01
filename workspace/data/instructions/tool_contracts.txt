@@ -1,0 +1,2 @@
+cat, head, tail, grep, ls, write, move, web_fetch.
+All paths must stay inside workspace.

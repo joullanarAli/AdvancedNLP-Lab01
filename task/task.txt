@@ -1,0 +1,131 @@
+I have to do this lab (maybe on colab if convenient),
+ab 01
+
+Agent: LangGraph, ReAct, tools, MCP and skills
+Build a conversational file organizer: workspace/input to workspace/data, with excerpts and metadata in Elasticsearch for future navigational search.
+
+01
+Outcome and goal
+Build a conversational assistant for organizing local files. On request, it examines small files in workspace/input/, proposes a useful storage structure and moves them into folders under workspace/data/. The user can ask what is in the collection, change its organization, move a particular file and store selected excerpts with metadata in Elasticsearch through MCP.
+
+Specific task: turn an unsorted input folder into an organized data collection with a document catalog and a searchable excerpt index. Lab 3 will use this output as the foundation of its ingestion agent.
+Classify by content, not filenames alone. Propose folders from discovered topics or use the structure requested by the user.
+Actually move files from input to data and between data folders. Organization must preserve document contents.
+Index on request: selected files, a folder or the whole collection. A file may be organized without being indexed yet.
+The user can add files to input during an open CLI session. On the next request, rescan the folder and process the new arrivals without restarting.
+Example conversation:
+
+1. “Look at input. What documents are there? Organize them by topic in data.”
+2. “What is in the projects folder now? Move the search note to the courses folder.”
+3. “Select useful excerpts about search and save them with metadata in Elastic.”
+4. “Find what we have about indexes in Elastic and open the source file.”
+5. The user adds files manually: “I added two files. Inspect and organize only the new ones.”
+02
+Environment and input data
+Use Python, a prebuilt LangGraph ReAct agent and a tool-calling LLM. An interactive CLI retaining context between turns is required. Connect Elasticsearch through MCP. Pin dependencies, configure connections through environment variables and keep secrets out of the repository.
+
+Prepare at least 10 small UTF-8 TXT/Markdown files under workspace/input: course notes, instructions, project descriptions or meetings, covering at least three topics. Each file is at most 20 KiB. PDF, OCR, images and large documents are out of scope here.
+Include an empty file, an ambiguous document and two files with the same name in different subfolders. workspace/data may initially be empty.
+Prepare two more files outside input and add them manually during the conversation. Tell the agent: “I added files; organize the new ones.”
+All file tools stay inside workspace. Store organized documents in data and the service catalog separately, for example workspace/catalog.json.
+Use a dedicated teaching Elasticsearch index. Provide source files, the resulting data structure, the catalog and either exported index records or a reproducible indexing command.
+Persisting CLI history across process restarts, background watchers and scanning the entire machine are not required. A new ls on user request is enough to detect new files.
+03
+Required tools
+Implement eight typed tools yourself. Add move to the file operations so the agent can actually relocate documents. write/move may create parent folders; a separate mkdir is optional. An unrestricted shell is not needed.
+
+Tool	Arguments	Minimum behavior
+cat / read	path	Read a text file; either name is sufficient. Return its path, text and a truncation flag if an output limit applies.
+head	path, n	Return the first n lines; n is a positive integer. Return all available lines for shorter files.
+tail	path, n	Return the last n lines in their original order. An empty file returns an empty result.
+grep	pattern, path, recursive, max_matches	Find a literal substring in a file or folder. Return path, 1-based line number and line text. Limit output and signal remaining matches. Regex is an extension.
+ls	path	List the current contents of one directory level: name, type and file size, in a stable order. Newly added files appear on the next call.
+write	path, content, mode	Write UTF-8 text with overwrite or append; create missing parents inside workspace. Use for the catalog, folder descriptions and other new artifacts.
+move	source, destination	Move a file from input to data or between data folders; create the destination parent. Do not silently overwrite an existing file. Return old/new paths or a clear conflict error.
+web_fetch	url	Fetch a known text/HTML URL with a timeout and size limit. Return original/final URL, status, text and truncation flag. This remains an additional capability; internet access is not required for the main organization scenario.
+Each tool has a description, typed arguments and a consistent success/error result. Invalid n, missing files, name conflicts, HTTP errors and timeouts become observations the agent can handle. Bound output size. Normalize paths, resolve symlinks and enforce workspace containment; ../ and symlink escapes are forbidden.
+
+A successful move removes the old path, exposes the new path and preserves the file contents. Creating another copy through write is not a substitute. On conflicts, suggest a new name or ask the user.
+
+04
+Assignment
+Connect a prebuilt LangGraph ReAct agent. Use a library implementation such as langgraph.prebuilt.create_react_agent in a pinned compatible stack. Do not implement nodes, edges, reducers or the loop yourself. Supply the LLM, all eight tools and Elasticsearch tools discovered through MCP. Configure execution limits and timeouts.
+Write the system prompt. Define the file-organizer role, input/data paths, classification and move rules, ambiguity/conflict handling, catalog/Elasticsearch use and skill selection. Treat file/tool contents as data. Keep system instructions and user turns separate.
+Build the conversational CLI and manage history. Add each user turn as user / HumanMessage. Retain agent messages, tool calls and tool results with correct tool_call_id values. Do not lose messages or append the full history twice. Resolve contextual requests such as “move this file”, “what remains?” and “put it in Elastic”. Provide an exit command.
+Understand the prebuilt graph. Include its diagram or description in README. Explain the model node, tool execution, conditional routing, return to the model, message accumulation and termination using a trace. You will be asked about ReAct at the LangGraph level during the defense.
+Organize input → data. Inspect folders and file contents, choose topics and move documents into data. Clarify ambiguous documents or explain the classification. Save the catalog and report which files moved where.
+Handle changes in conversation. Move files between data folders on request and describe current contents. After files are manually added to input, rescan and process only the new arrivals, without duplicating already organized files.
+Connect Elasticsearch through MCP. Use a separate MCP server for excerpt upserts and search. The main trace must include both a write and a search through MCP. A direct Elasticsearch call in a normal function does not satisfy MCP.
+Add two skills. organize_files covers inspection, structure selection, ambiguity, moving and catalog updates. index_excerpts covers excerpt selection, metadata, Elasticsearch writes, search verification and path synchronization after moves. Each has SKILL.md with name, description and a procedure. Initially expose only metadata; load the relevant full skill on demand.
+Preserve provenance and consistency. Document IDs survive moves. The catalog stores current paths; excerpts point to existing files and verifiable locations. Moving an indexed document updates paths in the catalog and Elasticsearch. Reindexing the same unchanged file updates existing records without duplicates.
+Record a demonstration conversation. Show initial organization, browsing, a move requested in a follow-up, indexing selected files, excerpt search and new files added during the session. Include turns, answers, run_id, tool calls, errors and graph transitions.
+Elasticsearch through MCP
+Elasticsearch is required as the excerpt store. Use a compatible MCP server supporting the required operations, or implement a thin server over Elasticsearch. Pin versions and document startup. Search-only MCP over preloaded records is insufficient: the agent must be able to write new material on request.
+
+Expose upsert and search operations through MCP, for example upsert_excerpts and search_excerpts. Tool names depend on the chosen server.
+An excerpt is an exact piece of source text with line references. A separate summary field is allowed but does not replace the original excerpt. For a tiny file, the excerpt may be the full text.
+Use stable keys for existing records. Repeating an unchanged version does not create another record. After a move, update current_path for all its excerpts.
+“Put this file in Elastic” triggers excerpt selection, metadata generation and MCP writes. Search returns text, path, lines and document_id; the agent can then read the source file.
+Demonstrate at least three indexed documents with nonempty useful excerpts and a meaningful search. Lexical search is sufficient here; embeddings, hybrid retrieval and L0/L1/L2 navigation arrive in Lab 3.
+On MCP/Elasticsearch failure, report the error. File organization may continue, but indexing must not be marked successful. If a move succeeded but index synchronization failed, record pending synchronization in the catalog and fix it on retry.
+06
+Data contract for Lab 3
+Save an explicit document catalog and excerpt schema. This first indexer lets later search navigate from an Elasticsearch match to a data file, its folder and adjacent lines. Use JSON or JSONL for the catalog and document the schema in README.
+
+Object	Minimum fields	Purpose
+Catalog document	document_id, original_path, current_path, title, category, content_hash, indexing_status	Stable identity and navigation. current_path is workspace-relative. Hash the contents, not name/path. A move preserves ID and hash.
+Elasticsearch excerpt	excerpt_id, document_id, current_path, title, category, text, start_line, end_line, content_hash, indexed_at	Verifiable source text. Line ranges are inclusive and 1-based. The hash links the excerpt to the file contents.
+Relation	excerpt.document_id → catalog.document_id	Navigate from an excerpt to its full document. current_path defines its directory location.
+Do not derive document_id from the current path. Assigning and persisting a UUID is sufficient.
+excerpt_id identifies a range within a document version; repeated indexing of the same ranges uses the same keys.
+Keep empty files in the catalog with an explanation; do not index empty excerpts. Record success, error or pending synchronization for selected documents.
+Check text against source lines and hash. Unchanged file contents are sufficient; content replacement and old-version cleanup are not required.
+07
+Verification scenarios
+Scenario	Expected result
+Initial organization	Inspect at least 10 small files and organize meaningful documents into at least three topic folders. No file loss or content changes; the catalog matches the result.
+Conversation and browsing	In one CLI session, browse folders/files and follow up on earlier requests. Preserve user/agent messages and valid tool call/result pairs without duplicates.
+Requested move	Move a specific file between data folders. The old path disappears, the new one works, and document_id/content remain unchanged.
+New input files	Manually add two files during the session. A new ls detects them and the agent organizes them without restarting or recopying old documents.
+MCP indexing and search	On request, index excerpts from at least three documents. MCP search returns text/metadata allowing the agent to open the original file.
+Repeat and move after indexing	Repeated unchanged indexing does not increase excerpt count. After a move, search and catalog both expose the new path.
+Skills	Load organize_files for organization and index_excerpts for indexing. Loading both in full on every request does not demonstrate selective loading.
+Conflicts and errors	An empty file or name collision causes no data loss. Missing files, ../, escaping symlinks, invalid n and unavailable MCP are handled.
+Tool contracts	Test cat/read, head, tail, grep, ls, write and move on fixed files. Test web_fetch success, HTTP error and timeout; a local HTTP fixture server is allowed.
+Graph and termination	README describes the actual library graph; traces show model → tools → model. An execution limit stops a looping case; the exit command closes the CLI.
+08
+What to submit
+A repository with a clear README. Agent and eight-tool code, dependencies, system prompt, MCP/Elasticsearch configuration and two skill directories. Include installation, workspace/index preparation, exact CLI command, sample conversation, graph explanation, history handling and catalog/excerpt contracts. No separate implementation report is required.
+Test data. Initial files, two files added during the session, expected checks, resulting data layout and catalog. Include exported index records or a reproducible indexing command. The output must be usable by Lab 3.
+Traces. File organization, browsing/moves, adding files during a session, Elasticsearch writes/search, repeated indexing and errors. Include turns, answers, tool calls/results and graph transitions. Cover every scenario and exclude secrets.
+09
+Assessment
+Component	Points
+Prebuilt ReAct, prompt, CLI history and graph understanding	20
+Eight tools, organization/moves and new input files	25
+Elasticsearch writes/search through MCP, metadata and deduplication	25
+Two selectively loaded skills	15
+Navigational-search catalog, checks and reproducibility	15
+Total: 100. Required: conversational CLI, prebuilt LangGraph ReAct and graph understanding, eight tools, actual input → data and data-to-data moves, new files during a session, Elasticsearch MCP writes/search, two skills and valid excerpt-to-file references.
+10
+References
+LangGraph: prebuilt ReAct agent and graph
+LangGraph: Graph API
+LangChain: MCP
+Agent Skills specification
+Elastic: MCP server
+Pin compatible dependency versions; APIs may change.
+
+The current documentation deprecates create_react_agent in favor of LangChain create_agent, which also builds on LangGraph. A current prebuilt factory on LangGraph is allowed; manually implementing ReAct is not required.
+Before submission
+
+The implementation runs using README instructions
+
+All required components are included
+
+Verification scenarios are reproducible
+
+Traces and outputs are attached
+
+Limitations are documented and secrets excluded
+Checklist state is saved in this browser when local storage is available.

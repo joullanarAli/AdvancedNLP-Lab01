@@ -1,0 +1,3 @@
+Information retrieval lecture.
+Relevance ranking uses TF-IDF and BM25.
+Precision and recall trade off.

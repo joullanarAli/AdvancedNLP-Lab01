@@ -1,0 +1,19 @@
+# ReAct agent stack
+langgraph==0.2.60
+langchain==0.3.13
+langchain-core==0.3.63
+langchain-community==0.3.31
+langchain-ollama==0.3.2
+langchain-openai==0.2.14
+# MCP bridge (LangChain <-> MCP server)
+langchain-mcp-adapters==0.1.0
+mcp==1.12.4
+
+# Elasticsearch client (used by mcp_es_server.py)
+elasticsearch==8.17.0
+elastic-transport==8.19.0
+
+# Utilities
+python-dotenv==1.0.1
+httpx==0.27.2
+pydantic==2.10.4
