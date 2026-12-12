@@ -1,9 +1,0 @@
-# Project Meeting Notes
-
-Project: Recommendation System
-Date: November 21, 2026
-
-The team discussed building a recommendation system using collaborative filtering.
-The implementation will use Python and PostgreSQL.
-Alice is responsible for preparing the initial dataset.
-The next meeting is scheduled for December 1, 2026.

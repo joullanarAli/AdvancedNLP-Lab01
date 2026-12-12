@@ -1,484 +1,296 @@
 # Lab 01 — Conversational File Organizer
 
-A Python-based conversational file organizer built with **LangGraph**, **LangChain**, an OpenAI-compatible LLM endpoint, and an **MCP server backed by Elasticsearch**.
+A Python conversational file organizer using LangGraph's prebuilt ReAct agent, LangChain, an OpenAI-compatible LLM endpoint, and an Elasticsearch MCP server. The system organizes incoming documents by content, maintains stable document identities, indexes verbatim excerpts, and supports multi-turn search and relocation.
 
-The agent organizes documents from an `input/` area into topic-based folders under `data/`, maintains a document catalog, and indexes selected verbatim excerpts in Elasticsearch. The CLI preserves conversation history across turns, allowing the user to organize newly added files and search previously indexed material in the same session.
+## Results at a glance
 
-## Features
+The final demonstration on December 12, 2026 used one continuous CLI session with `qwen3.8-27b` and Elasticsearch 8.17.0.
 
-- Conversational CLI with multi-turn message history.
-- LangGraph prebuilt ReAct agent with tool calling.
-- Eight filesystem/web tools: `cat`, `head`, `tail`, `grep`, `ls`, `write`, `move`, and `web_fetch`.
-- Workspace-relative path validation and protection against paths escaping the workspace.
-- No-overwrite move behavior and structured tool errors.
-- Two on-demand skills:
-  - `organize-files` — document classification and safe organization.
-  - `index-excerpts` — excerpt selection, metadata creation, indexing, and verification.
-- Application-managed `catalog.json` with stable document IDs and content hashes.
-- MCP tools for Elasticsearch excerpt upsert, search, count, and path metadata updates.
-- Stable excerpt IDs so re-indexing updates existing records instead of creating duplicates.
-- Trace files recording CLI conversations and tool activity.
+| Metric | Result |
+|---|---:|
+| Initial / additional documents | 16 / 2 |
+| Organized documents / catalog records | 18 / 18 |
+| Independently verified SHA-256 hashes | 18/18 |
+| Indexed documents / verbatim excerpts | 8 / 8 |
+| Independently verified excerpt text and metadata | 8/8 |
+| Duplicate document or excerpt IDs | 0 |
+| Pending synchronization at end | 0 |
+| Classification reasons present | 17/18 |
+| Completed conversational turns | 35/37 (94.59%) |
+| Distinct tools exercised | 14/14 |
+| Standalone MCP regression assertions | 40/40 |
+| Trace events | 589 |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[User] --> CLI[Interactive CLI<br/>agent_app.py]
-    CLI --> A[LangGraph ReAct agent]
-    A --> L[ChatOpenAI<br/>ITMO OpenAI-compatible endpoint]
-    A --> FT[Filesystem and web tools]
-    A --> ST[Skill tools]
-    ST --> SK[SKILL.md files]
-    A --> MCP[MCP client]
-    MCP --> ES[Elasticsearch MCP server<br/>workspace/mcp_es_server.py]
+    U[User] --> CLI[CLI and message history]
+    CLI --> A[LangGraph prebuilt ReAct agent]
+    A --> L[ChatOpenAI / ITMO endpoint]
+    A --> M[Managed tool wrappers]
+    M --> F[Filesystem and web tools]
+    M --> S[On-demand skill tools]
+    S --> SK[SKILL.md files]
+    M --> C[(Document catalog)]
+    M --> MCP[MCP client over stdio]
+    MCP --> ES[Elasticsearch MCP server]
     ES --> IDX[(Elasticsearch index)]
-    CLI --> CAT[Application catalog synchronization]
-    CAT --> C[(workspace/catalog.json)]
-    CLI --> TRACE[(traces/)]
-    FT --> WS[(workspace/)]
+    F --> WS[(Workspace)]
+    CLI --> T[(JSONL trace)]
+    M --> T
 ```
 
-### LangGraph execution graph
+The agent is constructed with `create_react_agent(llm, all_tools, state_modifier=prompt)`. LangGraph provides the agent/tools cycle and conditional termination; no custom ReAct graph is required. The CLI streams message states using `agent.astream(..., stream_mode='values')`, with `recursion_limit=80`. The model can call tools repeatedly before producing a final answer. There is no unconditional organization enforcement loop: read-only requests remain read-only except for application-managed retries of previously pending synchronization.
 
-The application constructs its agent using LangGraph's prebuilt `create_react_agent` function:
+Conversation history is retained in memory across turns, including tool calls and results. It is not restored after a restart. Failed turns are logged and completed side effects are retained; inspect state before retrying. The CLI supports single-line input, `/multi` followed by `/end` for multiline requests, and `exit` to terminate. The LLM uses temperature 0.1, a 4096-token output limit, a 60-second timeout and one configured retry.
 
-```python
-agent = create_react_agent(llm, all_tools, state_modifier=PROMPT)
-```
-
-The prebuilt ReAct agent manages the execution graph. It uses two main nodes:
-
-- **Agent node:** invokes the LLM with the conversation history, system instructions, and available tool descriptions. The model decides whether to request a tool or return a final answer.
-- **Tools node:** executes the requested tool calls and returns their results to the agent.
-
-The graph uses conditional routing after the agent node. If the model requests a tool, execution proceeds to the tools node. After the tool finishes, control returns to the agent. If the model produces a final response without requesting another tool, execution terminates.
-
-```mermaid
-flowchart TD
-    START --> AGENT[Agent node: LLM]
-    AGENT -->|Tool call requested| TOOLS[Tools node]
-    TOOLS -->|Tool results| AGENT
-    AGENT -->|Final response| END
-```
-
-This is the execution graph provided by the prebuilt ReAct agent, not a separately implemented custom graph.
-
-### Conversation history
-
-The CLI maintains a `history` list containing LangChain message objects. Each user message is appended as a `HumanMessage`, and the complete message state returned by `agent.ainvoke()` replaces the previous history.
-
-Consequently, conversation history includes user messages, assistant responses, tool calls, and tool results. It is preserved across multiple turns within the same running CLI session. History is stored in memory and is not restored after restarting the application.
-
-### Execution limits and termination
-
-Agent invocations use LangGraph's `recursion_limit` configuration to limit graph execution:
-
-- Main user-turn invocation: `recursion_limit=80`.
-- Additional enforcement invocation: `recursion_limit=40`.
-
-If the graph exceeds its configured recursion limit, LangGraph raises an exception. The main CLI invocation catches agent exceptions, reports the error, and removes the failed user message from the conversation history. Exceptions raised during an additional enforcement invocation are not handled by a separate local exception handler.
-
-The application also implements a separate enforcement loop with a maximum of four additional passes. If files remain in `input/` after the initial agent response, the application asks the agent to inspect and organize the remaining files. This enforcement loop is separate from LangGraph's recursion limit.
-
-The CLI terminates when the user enters `exit` or `quit`, or when the input stream ends (EOF or keyboard interruption).
-
-### ReAct execution
-
-The ReAct cycle is managed by LangGraph's prebuilt agent. The CLI submits the current conversation state, and LangGraph repeatedly executes the agent and tools nodes until the model produces a final response.
-
-The trace files provide execution evidence through `[tool_call]`, `[tool_result]`, and `[agent text]` entries.
+Managed tools serialize operations with an asynchronous lock. Successful moves update the catalog immediately using temporary-file replacement, then synchronize existing Elasticsearch metadata. Pending synchronization is retried before the next nonempty user turn. Indexing results update catalog indexing status using canonical IDs and per-document counts.
 
 ## Repository layout
 
 ```text
-Task1v2/
+.
 ├── agent_app.py
 ├── tools.py
 ├── run_mcp_client.py
 ├── requirements.txt
-├── .env                    # local configuration; do not commit
-├── prompts/
-│   └── system_prompt.txt
-├── task/
-│   └── task.txt
+├── .env.example
+├── lab01_setup.ipynb
+├── prompts/system_prompt.txt
+├── task/task.txt
+├── tests/
+│   ├── http_test_server.py
+│   ├── test_mcp_es.py
+│   ├── test_mcp_path_sync.py
+│   └── test_mcp_failure.py
 ├── test_data/
-│   ├── initial_input/      # 16 original test documents
-│   └── additional_files/   # 2 additional test documents
+│   ├── initial_input/           # 16 original fixtures
+│   ├── additional_files/        # 2 incremental fixtures
+│   ├── final_catalog.json
+│   ├── elasticsearch_records.json
+│   └── elasticsearch_excerpts.json
 ├── traces/
-│   ├── demo_session_20261122_015055.txt
-│   ├── demo_session_20261122_030306.txt
-│   └── demo_session_20261122_031140.txt
+│   └── demo_session_8a4a72edc64a417bab78843bfdf3ea0e.txt
 └── workspace/
     ├── catalog.json
     ├── mcp_es_server.py
-    ├── input/              # incoming documents; empty after the demo
-    ├── data/
-    │   ├── courses/
-    │   ├── instructions/
-    │   ├── misc/
-    │   └── projects/
+    ├── input/                   # empty after demonstration
+    ├── data/{courses,instructions,misc,projects}/
     └── skills/
-        ├── organize-files/
-        │   └── SKILL.md
-        └── index-excerpts/
-            └── SKILL.md
+        ├── organize-files/SKILL.md
+        └── index-excerpts/SKILL.md
 ```
 
-The active workspace is configured through `WORKSPACE` in `.env`. Paths passed to filesystem tools are relative to the workspace; do not prefix them with `workspace/`.
+The submitted workspace and JSON snapshots represent the final demonstration, not an empty starting state. Empty directories may not be retained by Git.
 
-## Requirements
+## Installation
 
-- Python 3.10 or newer (the tested environment used Python 3.12).
-- A running Elasticsearch 8.x instance reachable at the configured `ELASTIC_URL`.
-- Access to the ITMO OpenAI-compatible model endpoint and a valid API token.
-
-Python package versions are pinned in [`requirements.txt`](requirements.txt) to the versions installed in the tested virtual environment.
-
-## Installation and configuration
-
-### 1. Create and activate a virtual environment
-
-Windows PowerShell:
+Use Python 3.12 (the tested environment), Elasticsearch 8.x, and access to the configured ITMO endpoint. From the repository root in Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-### 2. Configure environment variables
+Only copy `.env.example` if `.env` does not already exist. Set the token in the local `.env` file:
 
-Create a local `.env` file in the project root:
-
-```env
-ITMO_LLM_TOKEN=YOUR_TOKEN_HERE
+```dotenv
 ELASTIC_URL=http://localhost:9200
 ELASTIC_INDEX=lab01_excerpts
 WORKSPACE=./workspace
+ITMO_LLM_MODEL=qwen3.8-27b
+ITMO_LLM_BASE_URL=http://10.32.2.11:35000/v1
+ITMO_LLM_TOKEN=
 ```
 
-Replace `YOUR_TOKEN_HERE` with your own token. Do not commit `.env` or include the token in traces, screenshots, or submitted documentation.
+Never commit the actual token or `.env`. Run from the repository root so relative workspace paths resolve correctly. The endpoint may require ITMO network access.
 
-The model configuration used by the application is:
-
-- Model: `qwen3.8-27b`
-- API base URL: `http://10.32.2.11:35000/v1`
-- API key: read from `ITMO_LLM_TOKEN`
-
-The application uses `ChatOpenAI` through `langchain-openai` to communicate with the OpenAI-compatible endpoint.
-
-### 3. Start Elasticsearch
-
-Start your local Elasticsearch 8.x service and make sure it is reachable at the `ELASTIC_URL` configured above. For the default configuration, check:
+For a new local development Elasticsearch container (only if one does not already exist):
 
 ```powershell
-Invoke-RestMethod http://localhost:9200
+docker run -d --name lab01-es -p 127.0.0.1:9200:9200 -e "discovery.type=single-node" -e "xpack.security.enabled=false" -e "ES_JAVA_OPTS=-Xms512m -Xmx512m" docker.elastic.co/elasticsearch/elasticsearch:8.17.0
 ```
 
-The MCP server ensures that the configured index and its mapping exist when the server starts. A separate index-creation script is not required.
-
-### 4. Run the application
-
-From the project root, with the virtual environment activated:
+For an existing container, use `docker start lab01-es`. This unauthenticated configuration is for local testing only. Check readiness:
 
 ```powershell
-python agent_app.py
+Invoke-RestMethod 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=60s'
 ```
 
-The application starts the MCP server connection as part of its configured MCP client setup. Use the interactive prompt to send requests. Enter `exit` to leave the CLI.
+A yellow status can be normal for a single-node cluster with unassigned replicas. The MCP server ensures the configured index exists when needed.
 
-## Reproducing the initial document-organization demo
+## Reproduce the demonstration
 
-The repository keeps the original test documents under `test_data/initial_input/`. To restore them into an empty workspace input directory for a fresh demonstration, run this from the project root:
+Preserve the submitted artifacts. Use a separate working copy of the repository and a new Elasticsearch index name in its `.env`. In that copy only, archive or remove the contents of `workspace/input/` and `workspace/data/`, and initialize `workspace/catalog.json` to `[]`. Keep the MCP server and skill files. Do not delete the original demonstration index or traces.
 
-```powershell
-New-Item -ItemType Directory -Force .\workspace\input | Out-Null
-Copy-Item .\test_data\initial_input\* .\workspace\input\ -Recurse -Force
-```
+Open `lab01_setup.ipynb` in the repository root using the same Python environment. Run the initial setup cells only. The notebook validates 16 initial and two additional UTF-8 `.txt`/`.md` fixtures, each at most 20 KiB, and refuses to initialize a nonempty workspace or index. It does not reset Elasticsearch or overwrite existing documents.
 
-Then start the application:
+Start the agent in a separate terminal:
 
 ```powershell
 python agent_app.py
 ```
 
-Example first request:
+Suggested sequence (the exact recorded prompts and responses are in the final trace):
 
-> Look at input. What documents are there? Organize them by topic in data.
+1. Inspect `input/` recursively without moving anything.
+2. Organize all initial files by actual content, preserving same-name files and without indexing.
+3. Index selected excerpts from six initial documents. Read source and catalog metadata, submit exact spans, and retrieve each by its canonical ID. In the recorded run, two broad indexing prompts failed; staged requests recovered within the same session.
+4. Search for BM25 and inverted index; report source paths and line ranges.
+5. Re-submit the existing evaluation-metrics excerpt and verify the count remains six.
+6. Move indexed `search_notes.md` from courses to misc at the user's request; verify path/category synchronization without re-indexing.
+7. While the same CLI waits for input, enable `ADD_NOW` in the notebook's final cell and execute it to introduce the two additional files. Ask the agent to organize only these files, then index and verify their excerpts. The notebook guards against duplicate additions and resets the flag after successful copying.
+8. Search for neural networks and collaborative filtering.
+9. Exercise missing-file, traversal, destination-collision, write/read and HTTP success/failure scenarios.
+10. Stop Elasticsearch, move the indexed neural-networks document to projects, and verify pending synchronization. Restart Elasticsearch and issue an unrelated `ls` request to trigger the automatic retry. Verify the catalog and Elasticsearch independently, then restore the document to courses without re-indexing.
+11. Verify final counts using read-only tools, type `exit`, and remove the temporary root-level write-test file.
 
-The test set contains 16 UTF-8 text/Markdown files, including:
+Document IDs and timestamps are generated at runtime; new runs need not reproduce the exact IDs or model responses in the submitted trace.
 
-- Several subject areas (courses, instructions, projects, and miscellaneous notes).
-- An empty file.
-- An ambiguous document.
-- Two files named `weekly.md` in different source subfolders.
-- A document whose content indicates a different category from its original folder.
+## Tool contracts
 
-The agent should classify documents based on their content and context, move them into the appropriate `data/` category, and preserve the two same-named files without overwriting either one.
+All filesystem paths are workspace-relative. Do not prefix them with `workspace/`.
 
-## Incremental files
-
-Two additional documents are preserved separately in `test_data/additional_files/`:
-
-- `neural_networks.md`
-- `recommendation_project.txt`
-
-They were introduced after the initial organization. To reproduce the incremental-arrival scenario, copy them into `workspace/input/` while the CLI is running:
-
-```powershell
-Copy-Item .\test_data\additional_files\* .\workspace\input\ -Force
-```
-
-Then ask the running agent:
-
-> I added two files. Inspect and organize only the new ones.
-
-The first incremental demonstration moved:
-
-- `neural_networks.md` into `data/courses/`.
-- `recommendation_project.txt` into `data/projects/`.
-
-Only the newly added files were processed; the existing organized documents were left in place.
-
-### Handling files with existing destination names
-
-A later test introduced copies of the same two additional files again, while documents with those names already existed in `data/`.
-
-The move tool did not overwrite the existing documents. Instead, the new files were organized under distinct names:
-
-```text
-data/courses/neural_networks_v2.md
-data/projects/recommendation_project_v2.txt
-```
-
-These new catalog records have distinct document IDs from the earlier documents, even though their content hashes match the corresponding original copies. This demonstrates that separate incoming files can be preserved without overwriting existing destination files.
-
-## Skills
-
-Only skill metadata is exposed to the agent initially. The full skill instructions are loaded on demand.
-
-### `organize-files`
-
-Located at `workspace/skills/organize-files/SKILL.md`. It guides the agent through:
-
-- Inspecting incoming documents.
-- Classifying them by topic and content.
-- Calling the move tool with a classification confidence and reason.
-- Preserving document identity.
-- Leaving catalog modifications to the application.
-
-### `index-excerpts`
-
-Located at `workspace/skills/index-excerpts/SKILL.md`. It guides the agent through:
-
-- Reading source documents and catalog metadata.
-- Selecting useful, exact excerpts.
-- Recording inclusive, 1-based line ranges.
-- Creating stable excerpt IDs.
-- Upserting records through MCP.
-- Checking indexing results and verifying retrieval separately.
-
-## Document catalog
-
-The application maintains `workspace/catalog.json`. The catalog is application-managed: the agent may read it, but must not write or modify it directly.
-
-Each document record includes:
-
-| Field | Meaning |
+| Tool | Purpose |
 |---|---|
-| `document_id` | Stable identifier for the document |
-| `original_path` | Original workspace-relative source path |
-| `current_path` | Current workspace-relative location |
-| `title` | Document title or derived filename title |
-| `category` | Current organizational category |
-| `content_hash` | Hash of the document content |
-| `classification_confidence` | Classification confidence (`high`, `medium`, or `low`) |
-| `classification_reason` | Short explanation for the classification |
-| `indexing_status` | Indexing state maintained by the application |
+| `cat` | Read bounded file text |
+| `head` | Read first N lines |
+| `tail` | Read last N lines |
+| `grep` | Find matching lines with bounded results |
+| `ls` | List directory entries, optionally recursively |
+| `write` | Write or append text with explicit mode |
+| `move` | Move documents without overwriting existing destinations |
+| `web_fetch` | Fetch HTTP(S) text with bounded output and timeout |
+| `list_skills` | Discover skill metadata |
+| `load_skill` | Load a named skill on demand |
+| `upsert_excerpts` | Validate and insert/update exact excerpts |
+| `search_excerpts` | Relevance search or exact document/excerpt ID filtering |
+| `count_excerpts` | Count excerpts, optionally by document |
+| `update_path` | Synchronize existing excerpt path/category metadata |
 
-A document keeps its `document_id` when moved. The move operation returns the identity and content hash; application-side post-processing updates the catalog after successful moves. The application also synchronizes path/category metadata for indexed excerpts through the MCP `update_path` tool.
+The tools use typed argument schemas and structured results. Filesystem protections include absolute-path and parent-traversal rejection, workspace containment checks, symlink escape protection, output bounds, and no-overwrite moves. Moves are restricted to documents in input/data and destinations under data. The agent must not edit the application-managed catalog directly. HTTP errors and timeouts are reported as structured failures. The HTTP tool permits localhost for controlled tests; it is not a general-purpose hardened network sandbox.
 
-The empty test document remains represented in the catalog; it should not produce an empty excerpt.
+## Skills and system prompt
 
-## Elasticsearch and excerpt contract
+`prompts/system_prompt.txt` defines scope, tool usage, safety, error handling, catalog ownership and exact verification requirements.
 
-The MCP server is implemented in `workspace/mcp_es_server.py`. It exposes tools for:
+- `organize-files`: inspect actual content, classify into courses/instructions/projects/misc, record confidence and reason, preserve collisions with distinct names when authorized, and verify moves. Explicit destination conflicts are rejected rather than silently renamed.
+- `index-excerpts`: select up to three useful contiguous spans per target document, preserve exact text and inclusive 1-based line ranges, use canonical IDs, verify retrieval separately from acceptance, and retry rejected records only when appropriate.
 
-- `upsert_excerpts` — insert or update excerpt records.
-- `search_excerpts` — retrieve relevant excerpts.
-- `count_excerpts` — count indexed records.
-- `update_path` — update path/category metadata for all excerpts belonging to a document.
+Skill metadata is discoverable without loading all instructions. The final trace contains one `list_skills` call and two `load_skill` calls; loaded instructions can be reused from conversation history.
 
-The configured index name is `lab01_excerpts`.
+## Catalog and excerpt contracts
 
-An excerpt record contains:
+The application owns `workspace/catalog.json`. Each record includes `document_id`, `original_path`, `current_path`, `title`, `category`, `content_hash` (SHA-256 of file bytes), `classification_confidence`, `classification_reason`, `indexing_status`, and `note`. Indexing and synchronization errors/status fields are maintained as applicable (`last_indexing_error`, `elasticsearch_sync_status`, `elasticsearch_sync_error`). A move preserves document identity and original path. Empty files are catalogued but must not generate empty excerpts.
 
-| Field | Meaning |
-|---|---|
-| `excerpt_id` | Stable identifier for the source document excerpt |
-| `document_id` | ID of the source document in the catalog |
-| `current_path` | Current workspace-relative source path |
-| `original_path` | Original workspace-relative source path |
-| `title` | Source document title |
-| `category` | Source document category |
-| `text` | Verbatim excerpt text |
-| `start_line` | Inclusive, 1-based first line |
-| `end_line` | Inclusive, 1-based last line |
-| `content_hash` | Source document content hash |
-| `indexed_at` | Timestamp assigned by the MCP server |
+The MCP server exposes four tools over stdio and stores records in the configured Elasticsearch index. Each excerpt includes `excerpt_id`, `document_id`, `original_path`, `current_path`, `title`, `category`, `text`, `start_line`, `end_line`, `content_hash`, and `indexed_at`.
 
-The excerpt ID is used as the Elasticsearch document ID. Re-indexing the same excerpt therefore updates the existing record rather than creating a duplicate. Moving a document updates its path/category metadata without requiring the excerpt text to be indexed again.
+The server validates catalog identity, source path, hash and exact nonempty line span. Text is represented by `"\n".join(source_text.splitlines()[start_line-1:end_line])`; do not append an extra newline. The canonical Elasticsearch `_id` and `excerpt_id` are `<document_id>:<start_line>-<end_line>`. Repeated upserts of the same span update the same record. Exact ID retrieval is separate from relevance search. A successful upsert is not by itself retrieval verification.
 
-**Indexing and retrieval verification are distinct:** a successful upsert confirms that Elasticsearch accepted a record; a subsequent search that returns the expected excerpt ID and source metadata verifies that the record is retrievable.
+`update_path` updates existing records without changing their text, IDs or indexing timestamps. The application persists a move before attempting synchronization; if Elasticsearch is unavailable, the catalog records `pending` and an error. On the next nonempty turn it retries pending synchronization before executing the requested agent operation. Successful recovery clears the error.
 
-## Demonstrated indexing workflow
+## Final dataset and indexing results
 
-Example request for the initially organized documents:
+The initial dataset includes an empty file, ambiguous content, two `weekly.md` files in different source folders, a mislabeled search document and a long lecture (18,873 bytes). All 18 fixtures passed UTF-8, extension and size validation. The two same-named weekly files were preserved as `weekly.md` and `weekly_v2.md`.
 
-> Select useful excerpts about search and save them with metadata in Elastic.
-
-The initial indexing demonstration selected excerpts from six documents, submitted them through the MCP upsert tool, and reported zero rejected records.
-
-A subsequent incremental indexing request indexed excerpts from the two additional documents only:
-
-> Index useful excerpts from the newly added documents only. Do not re-index existing documents. Verify the indexed records and report successful indexing separately from retrieval verification.
-
-The incremental upsert added two records, bringing the index count from six to eight. The two new records were separately retrieved and checked against their expected excerpt IDs, document IDs, and paths.
-
-### Indexing the later `_v2` documents
-
-The two subsequently added `_v2` documents were indexed with two excerpts each, adding four records to Elasticsearch.
-
-The final expected index count after these operations is **12 excerpt records**:
-
-| Indexing operation | Records added | Total records |
-|---|---:|---:|
-| Initial indexing | 6 | 6 |
-| First incremental indexing | 2 | 8 |
-| Indexing the two `_v2` documents | 4 | 12 |
-| Re-indexing two existing excerpts | 0 new records | 12 |
-
-### Repeated indexing and idempotency
-
-Two previously indexed excerpts were submitted again using their existing excerpt IDs:
-
-- `neural_networks.md:1-6`
-- `recommendation_project.txt:1-9`
-
-The upsert operation completed without rejected records. The total Elasticsearch count remained 12 before and after the operation.
-
-This demonstrates idempotent indexing: submitting an existing excerpt with the same stable ID updates its record rather than creating a duplicate.
-
-To search indexed material, ask a natural-language question about the indexed excerpts. The agent can use `search_excerpts` and then open the corresponding source document using the filesystem tools.
-
-## Navigational search and source verification
-
-A separate test asked the agent to search Elasticsearch for `neural networks` and inspect the corresponding source.
-
-The agent:
-
-1. Searched Elasticsearch for relevant excerpts.
-2. Identified `nn-v2-001` as a relevant result.
-3. Opened `data/courses/neural_networks_v2.md` using the `cat` tool.
-4. Compared the indexed excerpt with the original source text and line range.
-5. Reported the excerpt ID, document ID, source path, and line range.
-
-This verifies that search results can be traced back to their source documents and that the indexed excerpt text corresponds to the source.
-
-## Moving an already indexed document
-
-A move preserves the document ID and content hash. After the move, application-side synchronization updates the catalog and Elasticsearch path/category metadata. The Elasticsearch record count should remain unchanged because a move is a metadata update, not a new excerpt insertion.
-
-The demonstration moved `neural_networks.md` from `data/courses/` to `data/projects/` and then back to `data/courses/`.
-
-Both moves preserved the document ID and content hash. The final catalog and Elasticsearch metadata were independently checked and confirmed to contain:
-
-```text
-data/courses/neural_networks.md
-```
-
-Allow the application to finish the turn before checking the catalog or Elasticsearch. Catalog and Elasticsearch synchronization is performed by application post-processing after the agent turn; an agent-side inspection during that same turn may observe the previous path before post-processing completes.
-
-## Error handling and tool tests
-
-The latest demonstration session tested error handling and web fetching.
-
-| Test | Expected behavior | Observed result |
-|---|---|---|
-| `cat` on a nonexistent file | Return a structured error | Returned `not a file` error |
-| Move to an existing destination | Refuse to overwrite | Returned destination conflict |
-| List source and destination folders after failed move | Confirm files remain intact | Both original files were present |
-| `web_fetch` on `https://example.com/` | Fetch successfully | HTTP 200; page title `Example Domain` |
-| `web_fetch` on an invalid domain | Return a fetch error without retrying | DNS resolution error returned |
-| Catalog after failed operations | Remain unchanged | No successful moves; catalog unchanged |
-
-The exact error returned by the invalid-domain fetch test was:
-
-```text
-[Errno 11001] getaddrinfo failed
-```
-
-The failed operations did not create, modify, or move files and did not index anything.
-
-## Trace and demonstration state
-
-The trace directory stores timestamped interactive sessions. The submitted demonstration traces cover the following scenarios:
-
-| Trace file | Main scenarios |
-|---|---|
-| `demo_session_20261122_015055.txt` | Initial organization of 16 documents, classification, file moves, initial indexing, incremental file arrival, and search |
-| `demo_session_20261122_030306.txt` | Repeated indexing and verification that stable excerpt IDs prevent duplicate records |
-| `demo_session_20261122_031140.txt` | Browsing, moving documents between categories, adding new files with existing destination names, incremental indexing, repeated indexing, source navigation, error handling, and web-fetch success/failure |
-
-The final demonstrated workspace contains **20 organized documents**:
-
-| Category | Documents |
+| Category | Final documents |
 |---|---:|
-| `courses` | 10 |
-| `instructions` | 2 |
-| `projects` | 5 |
-| `misc` | 3 |
-| **Total** | **20** |
+| courses | 8 |
+| instructions | 2 |
+| misc | 4 |
+| projects | 4 |
+| Total | 18 |
 
-The expected Elasticsearch index contains **12 excerpt records** after the initial, incremental, and `_v2` indexing operations. Re-indexing two existing excerpts did not increase this count.
+| Indexed file | Lines |
+|---|---|
+| `data/courses/eval_metrics.md` | 1–4 |
+| `data/courses/ir_lecture.txt` | 1–3 |
+| `data/courses/long_lecture.md` | 1–3 |
+| `data/misc/search_notes.md` | 1–4 |
+| `data/courses/weekly.md` | 1–3 |
+| `data/courses/mislabeled_search.md` | 1–4 |
+| `data/courses/neural_networks.md` | 1–6 |
+| `data/projects/recommendation_project.txt` | 1–9 |
 
-The latest session began with an empty `input/` directory because the original documents had already been organized during the earlier session. The later session then tested browsing, moves, and the arrival of new copies of the additional documents.
+Index count progressed from zero to six, remained six after repeated indexing and relocation, then increased to eight after incremental indexing. It remained eight through outage recovery and restoration. Ten documents were intentionally not indexed. Independent verification compared all 18 source fixture hashes against organized files and catalog hashes, and all eight Elasticsearch records against catalog metadata, canonical IDs and exact source lines. All integrity assertions passed; one classification reason was missing.
 
-The traces are demonstration artifacts, not a substitute for running the application. Re-run the workflow against a clean input directory and a suitable Elasticsearch index when reproducing the experiment.
+## Testing
 
-## Safety and operational notes
+Run the standalone MCP tests from the project root with Elasticsearch running:
 
-- Filesystem tool paths are workspace-relative.
-- Path resolution checks that a target remains inside the configured workspace.
-- The move tool does not overwrite an existing destination.
-- The application manages `catalog.json`; the agent must not edit it directly.
-- Tool errors are returned as structured results so the agent can explain failures.
-- Keep API tokens in `.env`; never place secrets in source code or version control.
-- Do not delete or reset the workspace or Elasticsearch index if you need to preserve the demonstrated final state.
+```powershell
+python tests/test_mcp_es.py
+python tests/test_mcp_path_sync.py
+python tests/test_mcp_failure.py
+```
+
+| Test | Passed assertions |
+|---|---:|
+| Exact excerpt validation, search and idempotency | 18/18 |
+| Path synchronization and rejection cases | 17/17 |
+| Elasticsearch unavailability | 5/5 |
+| Total | 40/40 |
+
+These tests use independent fixtures and temporary index names rather than modifying the demonstration index. Manual filesystem checks also covered read/write/append, bounded output, traversal, symlink escapes, collisions and missing files.
+
+For controlled HTTP tests, start `python tests/http_test_server.py` in another terminal. `/success` returns HTTP 200, `/missing` returns 404, `/large` exercises output truncation, and `/slow` exercises timeout handling. The final conversational trace includes the 200 and 404 cases; large-response and timeout checks were performed separately during development.
+
+## Final trace and reliability
+
+Trace: [`traces/demo_session_8a4a72edc64a417bab78843bfdf3ea0e.txt`](traces/demo_session_8a4a72edc64a417bab78843bfdf3ea0e.txt). Despite the `.txt` extension, it is UTF-8 JSON Lines. Each record includes timestamp, run ID, turn and event. It contains startup, user, graph_transition, tool_call, internal_tool_call, tool_result, catalog_saved, assistant, turn_error and session_end events.
+
+| Event | Count |
+|---|---:|
+| startup / session_end | 1 / 1 |
+| user / assistant | 37 / 35 |
+| graph_transition | 222 |
+| tool_call / internal_tool_call | 122 / 13 |
+| tool_result | 135 |
+| catalog_saved | 21 |
+| turn_error | 2 |
+| Total | 589 |
+
+Session duration: 32 minutes 18 seconds. All 589 records parsed successfully, with one run ID and matching aggregate tool-call/result counts.
+
+| Tool | Calls |
+|---|---:|
+| cat | 29 |
+| count_excerpts | 22 |
+| move | 22 |
+| search_excerpts | 16 |
+| ls | 12 |
+| grep | 10 |
+| upsert_excerpts | 6 |
+| head | 4 |
+| tail | 4 |
+| update_path | 4 |
+| load_skill | 2 |
+| web_fetch | 2 |
+| list_skills | 1 |
+| write | 1 |
+| Total | 135 |
+
+Key trace turns: 1–2 inspection and organization; 3–4 generation failures; 5–20 staged indexing and search; 21 idempotency; 22 indexed relocation; 23–28 incremental arrival, organization and indexing; 29–33 error handling and HTTP/write tests; 34–36 outage, automatic retry and restoration; 37 final verification. The retry in turn 35 precedes the requested `ls` call. Independent catalog and Elasticsearch checks confirmed recovery and preservation of the excerpt identity and timestamp.
+
+## Submitted snapshots
+
+- `test_data/final_catalog.json`: final 18 catalog records.
+- `test_data/elasticsearch_records.json`: complete final Elasticsearch search response with eight hits.
+- `test_data/elasticsearch_excerpts.json`: the eight extracted `_source` records.
+
+These are static evidence, not an automatic Elasticsearch restore mechanism. The live index must be initialized separately for reproduction.
+
+## Limitations
+
+- Turns 3 and 4 returned no final model response. Staged indexing recovered without restarting the CLI. The exact cause is unconfirmed; turn completion was 35/37, not 100%.
+- `project_beta.txt` lacks a classification reason; the final catalog intentionally preserves this observed omission (17/18 reasons present).
+- The model occasionally misstated category or unindexed counts, reproduced a hash incorrectly (turn 34), and reported stale synchronization status after automatic recovery (turn 35). Independent verification confirmed the final stored data was correct.
+- Tool usage is sometimes redundant, particularly when reading catalog metadata. The demonstration is a functional test on a small fixture set, not a statistically representative retrieval or reliability benchmark.
+- Conversation history is in memory; this demonstration does not establish crash-atomic transactions across filesystem, catalog and Elasticsearch or comprehensive security against every adversarial input.
 
 ## Troubleshooting
 
-**Elasticsearch connection error**
-
-- Confirm the Elasticsearch service is running.
-- Check `ELASTIC_URL` in `.env`.
-- Confirm that the URL is reachable from the machine running the application.
-
-**LLM authentication or connection error**
-
-- Confirm that `ITMO_LLM_TOKEN` is set in `.env`.
-- Check the configured endpoint and model access.
-- Do not paste the token into source files or trace logs.
-
-**MCP tools are unavailable**
-
-- Confirm that `workspace/mcp_es_server.py` exists.
-- Check the MCP server configuration in `agent_app.py`.
-- Review the CLI trace and terminal output for server startup errors.
-
-**A path is rejected**
-
-- Pass a path relative to the workspace, such as `input/notes.md` or `data/courses/notes.md`.
-- Do not prefix paths with `workspace/`.
-- Do not use paths that resolve outside the workspace.
+If Elasticsearch is unreachable, check the container and `ELASTIC_URL`. Pending path synchronization is retried automatically on the next nonempty turn. If model authentication fails, check the local token, endpoint and network access without printing credentials. If MCP tools fail to load, check the workspace server path and dependencies. For rejected paths, use workspace-relative paths such as `data/courses/weekly.md`. If a model turn fails, inspect the trace and persisted state before issuing a narrower request; completed side effects are not automatically rolled back.
