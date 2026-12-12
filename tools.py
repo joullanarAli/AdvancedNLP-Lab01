@@ -397,7 +397,11 @@ def list_skills() -> dict:
             p = _safe(p.relative_to(WORKSPACE).as_posix())
             with p.open(encoding="utf-8") as f:
                 txt = f.read(MAX_OUTPUT_CHARS + 1)
-            m = re.match(r"---\nname: (.+?)\ndescription: (.+?)\n---", txt, re.S)
+            m = re.match(
+                r"---\nname: (.+?)\ndescription: (.+?)\n---",
+                txt.lstrip("\ufeff \t\r\n"),
+                re.S,
+            )
             if m:
                 out.append({"name": m.group(1), "description": m.group(2), "path": _rel(p)})
         return {"ok": True, "skills": out}
