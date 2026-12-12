@@ -482,7 +482,3 @@ The traces are demonstration artifacts, not a substitute for running the applica
 - Pass a path relative to the workspace, such as `input/notes.md` or `data/courses/notes.md`.
 - Do not prefix paths with `workspace/`.
 - Do not use paths that resolve outside the workspace.
-
-## License and academic use
-
-This repository was prepared as an ITMO Advanced NLP laboratory assignment. Add the license and attribution terms required by the course or by any included third-party material before public redistribution.
