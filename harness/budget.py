@@ -23,3 +23,21 @@ class BudgetManager:
     def recover_model_reservations(self):
         """Only call after confirming the previous worker is no longer active."""
         return self.store.recover_model_reservations(self.task_id)
+
+    def begin_step(self, operation_key: str):
+        return self.store.begin_action(self.task_id, operation_key, "step", {})
+
+    def begin_tool_call(self, operation_key: str, tool_name: str):
+        return self.store.begin_action(self.task_id, operation_key, "tool", {"tool_name": tool_name})
+
+    def begin_search_request(self, operation_key: str, query: str):
+        return self.store.begin_action(self.task_id, operation_key, "search", {"query": query})
+
+    def begin_http_request(self, operation_key: str, url: str):
+        return self.store.begin_action(self.task_id, operation_key, "http", {"url": url})
+
+    def finish_action(self, operation_key: str, *, error: str | None = None):
+        return self.store.finish_action(self.task_id, operation_key, error=error)
+
+    def recover_actions(self):
+        return self.store.recover_actions(self.task_id)

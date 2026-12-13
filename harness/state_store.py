@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import math
 
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any, Iterator
 from harness.task import (
     ALLOWED_TRANSITIONS,
     TaskState,
+    TaskLimits,
     TaskStatus,
     utc_now,
 )
@@ -440,6 +442,7 @@ class StateStore:
         event_type: str = "state_saved",
         payload: dict[str, Any] | None = None,
         budget_update: bool = False,
+        authorized_limits: bool = False,
     ) -> TaskState:
         """
         Save task state using an existing transaction.
@@ -469,7 +472,7 @@ class StateStore:
 
         self._validate_update(
             previous,
-            candidate,
+            candidate.model_copy(update={"spec": previous.spec}) if authorized_limits else candidate,
         )
 
         active = connection.execute("""SELECT request_json FROM operations WHERE task_id=?
@@ -481,6 +484,15 @@ class StateStore:
             raise StateStoreError("Active reservations require budget reconciliation")
         if active and candidate.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
             raise StateStoreError("Reconcile active model reservations before terminal transition")
+
+        pending = connection.execute("""SELECT 1 FROM operations WHERE task_id=?
+            AND operation_type LIKE 'budget_action_%' AND status='running' LIMIT 1""", (task_id,)).fetchone()
+        if pending and candidate.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+            raise StateStoreError("Finish active budget actions before terminal transition")
+        if not budget_update:
+            for field in ("steps", "tool_calls", "search_requests", "http_requests", "failed_tool_calls"):
+                if getattr(candidate.usage, field) < getattr(previous.usage, field):
+                    raise StateStoreError("Resource counters cannot decrease")
 
         candidate.revision += 1
         candidate.updated_at = utc_now()
@@ -673,7 +685,7 @@ class StateStore:
                 "Operation type cannot be blank"
             )
 
-        if operation_type == "budget_model_call":
+        if operation_type.startswith("budget_"):
             raise StateStoreError("Use reserve_model_call for budget operations")
 
         request_json = self._json(request)
@@ -805,7 +817,7 @@ class StateStore:
                     "Operation was not started"
                 )
 
-            if row["operation_type"] == "budget_model_call":
+            if row["operation_type"].startswith("budget_"):
                 raise StateStoreError("Use reconcile_model_call for budget operations")
 
             if row["status"] != "running":
@@ -1017,3 +1029,129 @@ class StateStore:
                 (task_id,)).fetchall()
             return [self._reconcile_model_in_transaction(connection, task_id, row['operation_key'],
                      None, None, 'Interrupted model attempt; usage unknown') for row in rows]
+
+
+    _ACTION_LIMITS = {
+        "step": ("steps", "max_steps"),
+        "tool": ("tool_calls", "max_tool_calls"),
+        "search": ("search_requests", "max_search_requests"),
+        "http": ("http_requests", "max_http_requests"),
+    }
+
+    def begin_action(self, task_id: str, operation_key: str, kind: str,
+                     request: dict) -> dict:
+        """Only created=True authorizes a new attempt; never replay a duplicate."""
+        if not isinstance(operation_key, str) or not operation_key.strip():
+            raise ValueError("Operation key cannot be blank")
+        if kind not in self._ACTION_LIMITS or not isinstance(request, dict):
+            raise ValueError("Invalid action kind or request")
+        field, limit = self._ACTION_LIMITS[kind]
+        operation_type = "budget_action_" + kind
+        request_json = self._json(request)
+        with self._transaction() as connection:
+            state = self._decode_state(self._get_task_row(connection, task_id))
+            row = self._budget_operation(connection, task_id, operation_key)
+            if row is not None:
+                if row['operation_type'] != operation_type or row['request_json'] != request_json:
+                    raise OperationConflictError("Operation key reused for a different action")
+                return {"created": False, "operation": self._decode_operation(row)}
+            if state.status != TaskStatus.RUNNING:
+                raise StateStoreError("New actions require a running task")
+            used = getattr(state.usage, field)
+            group = request.get("logical_key")
+            retry = request.get("retry", False)
+            redirect = request.get("redirect", False)
+            if type(retry) is not bool or type(redirect) is not bool or ((retry or redirect) and (not isinstance(group, str) or not group)):
+                raise ValueError("Invalid attempt metadata")
+            prior = [json.loads(r[0]) for r in connection.execute(
+                "SELECT request_json FROM operations WHERE task_id=? AND operation_type=?", (task_id, operation_type))]
+            prior = [r for r in prior if r.get("logical_key") == group]
+            if retry and sum(bool(r.get("retry")) for r in prior) >= state.spec.limits.max_retries:
+                raise BudgetExceededError("Retry limit exhausted")
+            if redirect and (kind != "http" or sum(bool(r.get("redirect")) for r in prior) >= state.spec.limits.max_redirects):
+                raise BudgetExceededError("Redirect limit exhausted")
+            if used >= getattr(state.spec.limits, limit):
+                reason = f"{field} budget exhausted"
+                state.transition(TaskStatus.PAUSED, reason=reason)
+                self._save_task_in_transaction(connection, state, event_type="budget_denied",
+                    payload={"resource": field, "operation_key": operation_key})
+            else:
+                now = utc_now().isoformat()
+                connection.execute("""INSERT INTO operations
+                    (task_id, operation_key, operation_type, request_json, status, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'running', ?, ?)""",
+                    (task_id, operation_key, operation_type, request_json, now, now))
+                setattr(state.usage, field, used + 1)
+                state.usage.retries += int(retry)
+                state.usage.redirects += int(redirect)
+                self._save_task_in_transaction(connection, state, event_type="action_started",
+                    payload={"resource": field, "operation_key": operation_key}, budget_update=True)
+                return {"created": True, "operation": self._decode_operation(
+                    self._budget_operation(connection, task_id, operation_key))}
+        raise BudgetExceededError(reason)
+
+    def finish_action(self, task_id: str, operation_key: str, *, error: str | None = None) -> dict:
+        if error is not None and (not isinstance(error, str) or not error.strip()):
+            raise ValueError("Error must be a nonblank string")
+        with self._transaction() as connection:
+            return self._finish_action_in_transaction(connection, task_id, operation_key, error)
+
+    def _finish_action_in_transaction(self, connection, task_id, operation_key, error):
+        state = self._decode_state(self._get_task_row(connection, task_id))
+        row = self._budget_operation(connection, task_id, operation_key)
+        if row is None or row['operation_type'] not in {"budget_action_" + k for k in self._ACTION_LIMITS}:
+            raise OperationConflictError("No budget action for this key")
+        status = 'failed' if error is not None else 'completed'
+        if row['status'] != 'running':
+            if row['status'] == status and row['error'] == error:
+                return self._decode_operation(row)
+            raise OperationConflictError("Action already finished differently")
+        if error is not None and row['operation_type'] == 'budget_action_tool':
+            state.usage.failed_tool_calls += 1
+        connection.execute("""UPDATE operations SET status=?, error=?, updated_at=?
+            WHERE task_id=? AND operation_key=?""",
+            (status, error, utc_now().isoformat(), task_id, operation_key))
+        self._save_task_in_transaction(connection, state, event_type="action_finished",
+            payload={"operation_key": operation_key, "action_status": status, "error": error},
+            budget_update=True)
+        return self._decode_operation(self._budget_operation(connection, task_id, operation_key))
+
+    def recover_actions(self, task_id: str) -> list[dict]:
+        """Only after confirming the previous worker stopped. Never refund attempts."""
+        with self._transaction() as connection:
+            self._get_task_row(connection, task_id)
+            rows = connection.execute("""SELECT operation_key FROM operations WHERE task_id=?
+                AND operation_type LIKE 'budget_action_%' AND status='running'""", (task_id,)).fetchall()
+            return [self._finish_action_in_transaction(connection, task_id, row['operation_key'],
+                'Interrupted action; outcome unknown') for row in rows]
+
+    def increase_limits(self, task_id: str, changes: dict, *, reason: str) -> TaskState:
+        """Trusted CLI only; never expose as an agent tool."""
+        allowed = {"max_total_tokens", "max_steps", "max_tool_calls", "max_search_requests",
+                   "max_http_requests", "max_runtime_seconds", "max_retries", "max_redirects"}
+        if not changes or not set(changes) <= allowed or not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Explicit increases and reason required")
+        with self._transaction() as conn:
+            state = self._decode_state(self._get_task_row(conn, task_id))
+            if state.status not in {TaskStatus.QUEUED, TaskStatus.PAUSED}:
+                raise StateStoreError("Pause task before changing limits")
+            old = state.spec.limits.model_dump()
+            for k, v in changes.items():
+                if type(v) not in (int, float) or not math.isfinite(v) or v <= old[k]:
+                    raise ValueError("Limits may only increase")
+                if k != "max_runtime_seconds" and type(v) is not int:
+                    raise ValueError("Integer limit required")
+            limits = TaskLimits.model_validate({**old, **changes})
+            state.spec = state.spec.model_copy(update={"limits": limits})
+            return self._save_task_in_transaction(conn, state, authorized_limits=True,
+                event_type="limits_increased", payload={"reason": reason, "old": old, "changes": changes})
+
+    def record_elapsed(self, task_id: str, seconds: float) -> TaskState:
+        if type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("Invalid elapsed time")
+        with self._transaction() as conn:
+            state = self._decode_state(self._get_task_row(conn, task_id))
+            state.usage.elapsed_seconds += seconds
+            if state.status == TaskStatus.RUNNING and state.usage.elapsed_seconds >= state.spec.limits.max_runtime_seconds:
+                state.transition(TaskStatus.PAUSED, reason="Runtime budget exhausted")
+            return self._save_task_in_transaction(conn, state, event_type="runtime_accounted", budget_update=True)

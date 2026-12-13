@@ -132,3 +132,67 @@ def test_invalid_input(budget, value):
     with pytest.raises(ValueError):
         budget.reserve_model_call('a', input_tokens=value)
     assert state(budget).usage.model_calls == 0
+
+@pytest.mark.parametrize('kind,field,limit', [
+    ('step','steps','max_steps'), ('tool','tool_calls','max_tool_calls'),
+    ('search','search_requests','max_search_requests'), ('http','http_requests','max_http_requests')])
+def test_action_limit(tmp_path, kind, field, limit):
+    store = StateStore(tmp_path / 'actions.sqlite')
+    spec = TaskSpec.create(kind=TaskKind.MIXED, goal='Test', desired_result='Result',
+                           limits=TaskLimits(**{limit: 1}))
+    store.create_task(TaskState(spec=spec))
+    store.transition(spec.task_id, TaskStatus.RUNNING)
+    assert store.begin_action(spec.task_id, 'a', kind, {})['created']
+    assert not store.begin_action(spec.task_id, 'a', kind, {})['created']
+    store.finish_action(spec.task_id, 'a')
+    with pytest.raises(BudgetExceededError):
+        store.begin_action(spec.task_id, 'b', kind, {})
+    saved = store.load_task(spec.task_id)
+    assert getattr(saved.usage, field) == 1
+    assert saved.status == TaskStatus.PAUSED
+    assert store.get_operation(spec.task_id, 'b') is None
+
+
+def test_action_failure_and_recovery(budget):
+    b = budget
+    b.begin_tool_call('a', 'cat')
+    b.begin_http_request('b', 'https://example.com')
+    b.finish_action('a', error='timeout')
+    b.finish_action('a', error='timeout')
+    reopened = BudgetManager(StateStore(b.store.db_path), b.task_id)
+    assert len(reopened.recover_actions()) == 1
+    assert reopened.recover_actions() == []
+    assert state(b).usage.failed_tool_calls == 1
+    assert state(b).usage.tool_calls == state(b).usage.http_requests == 1
+
+
+def test_action_bypass(budget):
+    b = budget
+    b.begin_step('a')
+    with pytest.raises(StateStoreError):
+        b.store.finish_operation(b.task_id, 'a')
+    with pytest.raises(StateStoreError):
+        b.store.begin_operation(b.task_id, 'b', 'budget_action_step', {})
+    with pytest.raises(StateStoreError):
+        b.store.transition(b.task_id, TaskStatus.COMPLETED)
+    with pytest.raises(OperationConflictError):
+        b.begin_tool_call('a', 'cat')
+
+
+@pytest.mark.parametrize('finish', [False, True])
+def test_action_rollback(budget, monkeypatch, finish):
+    b = budget
+    if finish:
+        b.begin_tool_call('a', 'cat')
+    before = state(b)
+    op = b.store.get_operation(b.task_id, 'a')
+    def fail(*args, **kwargs):
+        raise RuntimeError('event failure')
+    monkeypatch.setattr(b.store, '_append_event', fail)
+    with pytest.raises(RuntimeError):
+        if finish:
+            b.finish_action('a', error='timeout')
+        else:
+            b.begin_tool_call('a', 'cat')
+    assert state(b) == before
+    assert b.store.get_operation(b.task_id, 'a') == op
