@@ -764,3 +764,190 @@ print(json.dumps({
     print("\nCross-process recovery results:")
     print(json.dumps(result, indent=2))
     print("CROSS-PROCESS RECOVERY PASSED")
+
+
+def test_transaction_aware_state_save(tmp_path):
+    store = StateStore(tmp_path / "state.sqlite")
+
+    spec = TaskSpec.create(
+        kind=TaskKind.LOCAL,
+        goal="Analyze search documents",
+        desired_result="Evidence-backed overview",
+    )
+
+    state = store.create_task(TaskState(spec=spec))
+
+    state = store.transition(
+        state.spec.task_id,
+        TaskStatus.RUNNING,
+    )
+
+    state.usage.input_tokens = 500
+    state.usage.output_tokens = 100
+
+    with store._transaction() as connection:
+        saved = store._save_task_in_transaction(
+            connection,
+            state,
+            event_type="transaction_test",
+        )
+
+    restored = store.load_task(state.spec.task_id)
+
+    assert restored.revision == saved.revision
+    assert restored.usage.total_tokens == 600
+    assert restored.status == TaskStatus.RUNNING
+
+    events = store.get_events(state.spec.task_id)
+
+    assert events[-1]["event_type"] == "transaction_test"
+
+
+def test_transaction_aware_save_rollback(tmp_path):
+    store = StateStore(tmp_path / "state.sqlite")
+
+    spec = TaskSpec.create(
+        kind=TaskKind.LOCAL,
+        goal="Test atomic persistence",
+        desired_result="Verified rollback",
+    )
+
+    state = store.create_task(TaskState(spec=spec))
+
+    state = store.transition(
+        state.spec.task_id,
+        TaskStatus.RUNNING,
+    )
+
+    original_revision = state.revision
+
+    original_event_count = len(
+        store.get_events(state.spec.task_id)
+    )
+
+    state.usage.reserved_tokens = 1000
+
+    with pytest.raises(RuntimeError, match="Simulated failure"):
+        with store._transaction() as connection:
+            store._save_task_in_transaction(
+                connection,
+                state,
+                event_type="reservation_test",
+            )
+
+            raise RuntimeError("Simulated failure")
+
+    restored = store.load_task(state.spec.task_id)
+
+    assert restored.revision == original_revision
+    assert restored.usage.reserved_tokens == 0
+
+    assert len(
+        store.get_events(state.spec.task_id)
+    ) == original_event_count
+
+def test_atomic_operation_and_state_update(tmp_path):
+    store = StateStore(tmp_path / "state.sqlite")
+
+    spec = TaskSpec.create(
+        kind=TaskKind.LOCAL,
+        goal="Test atomic operation updates",
+        desired_result="Consistent persistent state",
+    )
+
+    state = store.create_task(TaskState(spec=spec))
+
+    state = store.transition(
+        state.spec.task_id,
+        TaskStatus.RUNNING,
+    )
+
+    task_id = state.spec.task_id
+
+    store.begin_operation(
+        task_id,
+        "atomic-test-001",
+        "model_call",
+        {"estimated_tokens": 1000},
+    )
+
+    state.usage.reserved_tokens = 1000
+
+    with store._transaction() as connection:
+        store._save_task_in_transaction(
+            connection,
+            state,
+            event_type="reservation_test",
+        )
+
+        cursor = connection.execute(
+            """
+            UPDATE operations
+            SET status = 'completed',
+                result_json = ?
+            WHERE task_id = ?
+              AND operation_key = ?
+            """,
+            (
+                '{"test": true}',
+                task_id,
+                "atomic-test-001",
+            ),
+        )
+
+        assert cursor.rowcount == 1
+
+    restored = store.load_task(task_id)
+
+    operation = store.get_operation(
+        task_id,
+        "atomic-test-001",
+    )
+
+    assert restored.usage.reserved_tokens == 1000
+    assert operation["status"] == "completed"
+    assert operation["result"] == {"test": True}
+
+def test_resource_accounting_audit_event(tmp_path):
+    store = StateStore(tmp_path / "state.sqlite")
+
+    spec = TaskSpec.create(
+        kind=TaskKind.MIXED,
+        goal="Verify resource accounting",
+        desired_result="Complete audit event",
+    )
+
+    state = store.create_task(TaskState(spec=spec))
+
+    state = store.transition(
+        state.spec.task_id,
+        TaskStatus.RUNNING,
+    )
+
+    state.usage.input_tokens = 1200
+    state.usage.output_tokens = 300
+    state.usage.reserved_tokens = 500
+
+    state.usage.model_calls = 2
+    state.usage.steps = 2
+    state.usage.tool_calls = 3
+    state.usage.search_requests = 1
+    state.usage.http_requests = 2
+
+    saved = store.save_task(
+        state,
+        event_type="resource_accounting_test",
+    )
+
+    events = store.get_events(saved.spec.task_id)
+    payload = events[-1]["payload"]
+
+    assert payload["total_tokens"] == 1500
+    assert payload["reserved_tokens"] == 500
+    assert payload["committed_tokens"] == 2000
+
+    assert payload["model_calls"] == 2
+    assert payload["steps"] == 2
+    assert payload["tool_calls"] == 3
+    assert payload["search_requests"] == 1
+    assert payload["http_requests"] == 2

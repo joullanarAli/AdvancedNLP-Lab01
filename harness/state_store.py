@@ -41,6 +41,10 @@ class OperationConflictError(StateStoreError):
     """Operation identity conflicts with existing data."""
 
 
+class BudgetExceededError(StateStoreError):
+    """A requested model call cannot fit its budget."""
+
+
 class StateStore:
     """SQLite-backed persistent application state."""
 
@@ -428,6 +432,114 @@ class StateStore:
                     f"Resource counter decreased: {field}"
                 )
 
+    def _save_task_in_transaction(
+        self,
+        connection: sqlite3.Connection,
+        state: TaskState,
+        *,
+        event_type: str = "state_saved",
+        payload: dict[str, Any] | None = None,
+        budget_update: bool = False,
+    ) -> TaskState:
+        """
+        Save task state using an existing transaction.
+
+        The caller owns the transaction and is responsible
+        for committing or rolling back all related changes.
+        """
+
+        candidate = TaskState.model_validate_json(
+            state.model_dump_json()
+        )
+
+        task_id = candidate.spec.task_id
+
+        row = self._get_task_row(
+            connection,
+            task_id,
+        )
+
+        previous = self._decode_state(row)
+
+        if candidate.revision != previous.revision:
+            raise RevisionConflictError(
+                f"Expected revision {previous.revision}, "
+                f"received {candidate.revision}"
+            )
+
+        self._validate_update(
+            previous,
+            candidate,
+        )
+
+        active = connection.execute("""SELECT request_json FROM operations WHERE task_id=?
+            AND operation_type='budget_model_call' AND status='running'""", (task_id,)).fetchall()
+        managed = sum(json.loads(r['request_json'])['reserved_tokens'] for r in active)
+        if candidate.usage.reserved_tokens < managed:
+            raise StateStoreError("Cannot release active model reservations")
+        if not budget_update and active and candidate.usage.reserved_tokens != previous.usage.reserved_tokens:
+            raise StateStoreError("Active reservations require budget reconciliation")
+        if active and candidate.status in {TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+            raise StateStoreError("Reconcile active model reservations before terminal transition")
+
+        candidate.revision += 1
+        candidate.updated_at = utc_now()
+
+        cursor = connection.execute(
+            """
+            UPDATE tasks
+            SET
+                status = ?,
+                revision = ?,
+                state_json = ?,
+                updated_at = ?
+            WHERE task_id = ?
+                AND revision = ?
+            """,
+            (
+                candidate.status.value,
+                candidate.revision,
+                candidate.model_dump_json(),
+                candidate.updated_at.isoformat(),
+                task_id,
+                previous.revision,
+            ),
+        )
+
+        if cursor.rowcount != 1:
+            raise RevisionConflictError(task_id)
+
+        self._append_event(
+            connection,
+            task_id=task_id,
+            revision=candidate.revision,
+            event_type=event_type,
+            payload={
+                **(payload or {}),
+                "previous_status": previous.status.value,
+                "status": candidate.status.value,
+                "stop_reason": candidate.stop_reason,
+                "total_tokens": candidate.usage.total_tokens,
+                "reserved_tokens": (
+                    candidate.usage.reserved_tokens
+                ),
+                "committed_tokens": (
+                    candidate.usage.committed_tokens
+                ),
+                "steps": candidate.usage.steps,
+                "model_calls": candidate.usage.model_calls,
+                "tool_calls": candidate.usage.tool_calls,
+                "search_requests": (
+                    candidate.usage.search_requests
+                ),
+                "http_requests": (
+                    candidate.usage.http_requests
+                ),
+            },
+        )
+
+        return candidate
+
     def save_task(
         self,
         state: TaskState,
@@ -435,81 +547,15 @@ class StateStore:
         event_type: str = "state_saved",
         payload: dict[str, Any] | None = None,
     ) -> TaskState:
-
-        # Validate nested values and mutable collections.
-        candidate = TaskState.model_validate_json(
-            state.model_dump_json()
-        )
-
-        task_id = candidate.spec.task_id
+        """Save task state in an independent transaction."""
 
         with self._transaction() as connection:
-
-            row = self._get_task_row(
+            return self._save_task_in_transaction(
                 connection,
-                task_id,
-            )
-
-            previous = self._decode_state(row)
-
-            if candidate.revision != previous.revision:
-                raise RevisionConflictError(
-                    f"Expected revision {previous.revision}, "
-                    f"received {candidate.revision}"
-                )
-
-            self._validate_update(
-                previous,
-                candidate,
-            )
-
-            candidate.revision += 1
-            candidate.updated_at = utc_now()
-
-            cursor = connection.execute(
-                """
-                UPDATE tasks
-                SET
-                    status = ?,
-                    revision = ?,
-                    state_json = ?,
-                    updated_at = ?
-                WHERE task_id = ?
-                    AND revision = ?
-                """,
-                (
-                    candidate.status.value,
-                    candidate.revision,
-                    candidate.model_dump_json(),
-                    candidate.updated_at.isoformat(),
-                    task_id,
-                    previous.revision,
-                ),
-            )
-
-            if cursor.rowcount != 1:
-                raise RevisionConflictError(task_id)
-
-            self._append_event(
-                connection,
-                task_id=task_id,
-                revision=candidate.revision,
+                state,
                 event_type=event_type,
-                payload={
-                    **(payload or {}),
-                    "previous_status": previous.status.value,
-                    "status": candidate.status.value,
-                    "stop_reason": candidate.stop_reason,
-                    "total_tokens": candidate.usage.total_tokens,
-                    "steps": candidate.usage.steps,
-                    "tool_calls": candidate.usage.tool_calls,
-                    "http_requests": (
-                        candidate.usage.http_requests
-                    ),
-                },
+                payload=payload,
             )
-
-        return candidate
 
     def transition(
         self,
@@ -626,6 +672,9 @@ class StateStore:
             raise ValueError(
                 "Operation type cannot be blank"
             )
+
+        if operation_type == "budget_model_call":
+            raise StateStoreError("Use reserve_model_call for budget operations")
 
         request_json = self._json(request)
 
@@ -756,6 +805,9 @@ class StateStore:
                     "Operation was not started"
                 )
 
+            if row["operation_type"] == "budget_model_call":
+                raise StateStoreError("Use reconcile_model_call for budget operations")
+
             if row["status"] != "running":
 
                 if (
@@ -854,3 +906,114 @@ class StateStore:
                 self._decode_operation(row)
                 for row in rows
             ]
+
+    def reserve_model_call(self, task_id: str, operation_key: str, *,
+                           input_tokens: int, compaction: bool = False) -> dict:
+        """Reserve one attempt. Only created=True authorizes execution."""
+        if not isinstance(operation_key, str) or not operation_key.strip():
+            raise ValueError("Operation key cannot be blank")
+        if type(input_tokens) is not int or input_tokens < 0:
+            raise ValueError("input_tokens must be a nonnegative integer")
+        if type(compaction) is not bool:
+            raise ValueError("compaction must be boolean")
+        denied = None
+        with self._transaction() as connection:
+            state = self._decode_state(self._get_task_row(connection, task_id))
+            limits = state.spec.limits
+            amount = input_tokens + limits.output_reserve_tokens + limits.estimation_margin_tokens
+            request = {"input_tokens": input_tokens, "compaction": compaction,
+                       "reserved_tokens": amount, "max_output_tokens": limits.output_reserve_tokens}
+            row = self._budget_operation(connection, task_id, operation_key)
+            if row is not None:
+                if row['operation_type'] != 'budget_model_call' or row['request_json'] != self._json(request):
+                    raise OperationConflictError("Operation key reused for a different request")
+                return {"created": False, "operation": self._decode_operation(row)}
+            if state.status != TaskStatus.RUNNING:
+                raise StateStoreError("New model calls require a running task")
+            if amount > limits.working_context_tokens:
+                # Context compaction may still be possible; do not pause here.
+                raise BudgetExceededError("Working context limit exceeded")
+            if state.usage.committed_tokens + amount > limits.max_total_tokens:
+                denied = "Total token budget exhausted"
+                state.transition(TaskStatus.PAUSED, reason=denied)
+                self._save_task_in_transaction(connection, state, event_type="budget_denied")
+            else:
+                now = utc_now().isoformat()
+                connection.execute("""INSERT INTO operations
+                    (task_id, operation_key, operation_type, request_json, status, created_at, updated_at)
+                    VALUES (?, ?, 'budget_model_call', ?, 'running', ?, ?)""",
+                    (task_id, operation_key, self._json(request), now, now))
+                state.usage.reserved_tokens += amount
+                state.usage.model_calls += 1
+                if compaction:
+                    state.usage.compaction_calls += 1
+                self._save_task_in_transaction(connection, state, event_type="model_reserved",
+                    payload={"operation_key": operation_key, **request}, budget_update=True)
+                return {"created": True, "operation": self._decode_operation(
+                    self._budget_operation(connection, task_id, operation_key))}
+        # Raise only after committing the pause.
+        raise BudgetExceededError(denied)
+
+    @staticmethod
+    def _budget_operation(connection, task_id, operation_key):
+        return connection.execute("SELECT * FROM operations WHERE task_id=? AND operation_key=?",
+                                  (task_id, operation_key)).fetchone()
+
+    def reconcile_model_call(self, task_id: str, operation_key: str, *,
+                             input_tokens: int | None = None, output_tokens: int | None = None,
+                             error: str | None = None) -> dict:
+        """Charge reported usage, or the full reservation if usage is unknown."""
+        if (input_tokens is None) != (output_tokens is None):
+            raise ValueError("Supply both usage counters or neither")
+        for value in (input_tokens, output_tokens):
+            if value is not None and (type(value) is not int or value < 0):
+                raise ValueError("Usage must be a nonnegative integer")
+        if error is not None and (not isinstance(error, str) or not error.strip()):
+            raise ValueError("Error must be a nonblank string")
+        with self._transaction() as connection:
+            return self._reconcile_model_in_transaction(connection, task_id, operation_key,
+                                                        input_tokens, output_tokens, error)
+
+    def _reconcile_model_in_transaction(self, connection, task_id, operation_key,
+                                        input_tokens, output_tokens, error):
+        state = self._decode_state(self._get_task_row(connection, task_id))
+        row = self._budget_operation(connection, task_id, operation_key)
+        if row is None or row['operation_type'] != 'budget_model_call':
+            raise OperationConflictError("No model reservation for this key")
+        amount = json.loads(row['request_json'])['reserved_tokens']
+        estimated = amount if input_tokens is None else 0
+        result = {"input_tokens": input_tokens, "output_tokens": output_tokens,
+                  "estimated_tokens": estimated,
+                  "charged_tokens": estimated + (input_tokens or 0) + (output_tokens or 0)}
+        status = 'failed' if error is not None else 'completed'
+        if row['status'] != 'running':
+            if row['status'] == status and row['result_json'] == self._json(result) and row['error'] == error:
+                return self._decode_operation(row)
+            raise OperationConflictError("Model reservation already reconciled differently")
+        if state.usage.reserved_tokens < amount:
+            raise StateStoreError("Inconsistent reservation balance")
+        state.usage.reserved_tokens -= amount
+        state.usage.input_tokens += input_tokens or 0
+        state.usage.output_tokens += output_tokens or 0
+        state.usage.estimated_tokens += estimated
+        if error is not None:
+            state.usage.failed_model_calls += 1
+        connection.execute("""UPDATE operations SET status=?, result_json=?, error=?, updated_at=?
+                              WHERE task_id=? AND operation_key=?""",
+                           (status, self._json(result), error, utc_now().isoformat(), task_id, operation_key))
+        if state.status == TaskStatus.RUNNING and state.usage.committed_tokens >= state.spec.limits.max_total_tokens:
+            state.transition(TaskStatus.PAUSED, reason="Total token budget exhausted")
+        self._save_task_in_transaction(connection, state, event_type="model_reconciled",
+            payload={"operation_key": operation_key, **result, "error": error,
+                     "reservation_overrun": result['charged_tokens'] > amount}, budget_update=True)
+        return self._decode_operation(self._budget_operation(connection, task_id, operation_key))
+
+    def recover_model_reservations(self, task_id: str) -> list[dict]:
+        """Explicit recovery, only after the former worker has stopped."""
+        with self._transaction() as connection:
+            self._get_task_row(connection, task_id)
+            rows = connection.execute("""SELECT operation_key FROM operations WHERE task_id=?
+                AND operation_type='budget_model_call' AND status='running' ORDER BY operation_key""",
+                (task_id,)).fetchall()
+            return [self._reconcile_model_in_transaction(connection, task_id, row['operation_key'],
+                     None, None, 'Interrupted model attempt; usage unknown') for row in rows]
