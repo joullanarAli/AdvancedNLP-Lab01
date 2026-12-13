@@ -264,7 +264,7 @@ class ProcessedRange(ContractModel):
 
 
 class EvidenceRecord(ContractModel):
-    
+
     model_config = ConfigDict(
         extra="forbid",
         frozen=True,
