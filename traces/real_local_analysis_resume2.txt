@@ -1,0 +1,90 @@
+python : D:\2025-2026\S3\AdvancedNLP\lab02_venv\Lib\site-packages\pydantic_settings\sources\utils.py:47: IncompleteFieldDefinitionWarning: Field 'lifespan' has an
+incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on
+the model where the field is defined, once all the referenced types are defined.
+At line:1 char:1
++ python -u -m harness.run_task resume dd915aaf13ab43d5b94a2b3cf03629cb ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\2025-2026\S3...es are defined.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+  warnings.warn(
+HEAD http://localhost:9200/lab02_excerpts [status:200 duration:0.010s]
+Processing request of type ListToolsRequest
+{"event": "model_call", "estimate": 14392, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3108, "output_tokens": 366, "total_tokens": 3474, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 19142, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3934, "output_tokens": 139, "total_tokens": 4073, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 20754, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 4106, "output_tokens": 187, "total_tokens": 4293, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 23842, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 4739, "output_tokens": 310, "total_tokens": 5049, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13693, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3341, "output_tokens": 169, "total_tokens": 3510, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:33.841603+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"timestamp": "2026-12-13T18:49:33.918784+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data"}}
+{"event": "model_call", "estimate": 11173, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2700, "output_tokens": 220, "total_tokens": 2920, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:36.250110+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 12838, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3246, "output_tokens": 336, "total_tokens": 3582, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13478, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3231, "output_tokens": 75, "total_tokens": 3306, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:40.968537+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "."}}
+{"timestamp": "2026-12-13T18:49:41.049362+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data"}}
+{"event": "model_call", "estimate": 11671, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2890, "output_tokens": 78, "total_tokens": 2968, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:42.347478+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"timestamp": "2026-12-13T18:49:42.422509+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/instructions"}}
+{"event": "model_call", "estimate": 11641, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2868, "output_tokens": 319, "total_tokens": 3187, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13598, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3249, "output_tokens": 456, "total_tokens": 3705, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 14545, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3738, "output_tokens": 147, "total_tokens": 3885, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:52.111870+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace"}}
+{"timestamp": "2026-12-13T18:49:52.183530+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data"}}
+{"event": "model_call", "estimate": 11214, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2707, "output_tokens": 82, "total_tokens": 2789, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:53.369394+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data"}}
+{"timestamp": "2026-12-13T18:49:53.439149+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11779, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2917, "output_tokens": 253, "total_tokens": 3170, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13478, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3231, "output_tokens": 106, "total_tokens": 3337, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:57.661500+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"timestamp": "2026-12-13T18:49:57.725780+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "."}}
+{"event": "model_call", "estimate": 11405, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2789, "output_tokens": 139, "total_tokens": 2928, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:49:59.469298+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11794, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2967, "output_tokens": 361, "total_tokens": 3328, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13478, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3239, "output_tokens": 92, "total_tokens": 3331, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:04.395002+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"event": "model_call", "estimate": 10472, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2583, "output_tokens": 47, "total_tokens": 2630, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:05.488390+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 10748, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2694, "output_tokens": 268, "total_tokens": 2962, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 12117, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3039, "output_tokens": 435, "total_tokens": 3474, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:12.758275+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11955, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3010, "output_tokens": 337, "total_tokens": 3347, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13478, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3234, "output_tokens": 305, "total_tokens": 3539, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13095, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3071, "output_tokens": 295, "total_tokens": 3366, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 12459, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3046, "output_tokens": 348, "total_tokens": 3394, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:27.021851+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"timestamp": "2026-12-13T18:50:27.094274+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "workspace/data/lab02_research/manifest.json", "n": 20}}
+{"timestamp": "2026-12-13T18:50:27.158172+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "workspace/data/lab02_research/control_facts.json", "n": 20}}
+{"event": "model_call", "estimate": 12166, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2875, "output_tokens": 216, "total_tokens": 3091, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:29.926861+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "data/lab02_research/manifest.json", "n": 30}}
+{"timestamp": "2026-12-13T18:50:29.991447+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "data/lab02_research/control_facts.json", "n": 30}}
+{"event": "model_call", "estimate": 14537, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3773, "output_tokens": 394, "total_tokens": 4167, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13451, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3199, "output_tokens": 729, "total_tokens": 3928, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 15490, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 4137, "output_tokens": 235, "total_tokens": 4372, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:44.767652+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "workspace/data/lab02_research/evaluation_protocol.md", "n": 40}}
+{"timestamp": "2026-12-13T18:50:44.834391+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "head", "args": {"path": "workspace/data/lab02_research/ranking_limitations.md", "n": 40}}
+{"event": "model_call", "estimate": 12039, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3126, "output_tokens": 49, "total_tokens": 3175, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:45.803599+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11504, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3099, "output_tokens": 294, "total_tokens": 3393, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 14234, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3634, "output_tokens": 59, "total_tokens": 3693, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:49.708907+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": ".", "recursive": true}}
+{"event": "model_call", "estimate": 12629, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3447, "output_tokens": 174, "total_tokens": 3621, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:50:51.934136+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 14084, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3777, "output_tokens": 558, "total_tokens": 4335, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 14353, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3667, "output_tokens": 548, "total_tokens": 4215, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13874, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3485, "output_tokens": 266, "total_tokens": 3751, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 12561, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3413, "output_tokens": 79, "total_tokens": 3492, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:06.827166+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"event": "model_call", "estimate": 11225, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2988, "output_tokens": 63, "total_tokens": 3051, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:07.879281+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11504, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3097, "output_tokens": 393, "total_tokens": 3490, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 14234, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3627, "output_tokens": 70, "total_tokens": 3697, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:12.934874+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research"}}
+{"event": "model_call", "estimate": 11130, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 2973, "output_tokens": 50, "total_tokens": 3023, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:13.899498+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research"}}
+{"event": "model_call", "estimate": 11504, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3099, "output_tokens": 348, "total_tokens": 3447, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"event": "model_call", "estimate": 13747, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3457, "output_tokens": 301, "total_tokens": 3758, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:20.680505+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "workspace/data/lab02_research", "recursive": true}}
+{"event": "model_call", "estimate": 13366, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3560, "output_tokens": 289, "total_tokens": 3849, "input_token_details": {}, "output_token_details": {}}, "error": null}
+{"timestamp": "2026-12-13T18:51:23.973500+00:00", "run_id": "7cdc1eb2ef404046bf47ded33e6bbbd6", "turn": 0, "event": "tool_call", "name": "ls", "args": {"path": "data/lab02_research", "recursive": true}}
+{"event": "model_call", "estimate": 12854, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 3455, "output_tokens": 389, "total_tokens": 3844, "input_token_details": {}, "output_token_details": {}}, "error": null}

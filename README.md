@@ -294,3 +294,45 @@ These are static evidence, not an automatic Elasticsearch restore mechanism. The
 ## Troubleshooting
 
 If Elasticsearch is unreachable, check the container and `ELASTIC_URL`. Pending path synchronization is retried automatically on the next nonempty turn. If model authentication fails, check the local token, endpoint and network access without printing credentials. If MCP tools fail to load, check the workspace server path and dependencies. For rejected paths, use workspace-relative paths such as `data/courses/weekly.md`. If a model turn fails, inspect the trace and persisted state before issuing a narrower request; completed side effects are not automatically rolled back.
+
+# Lab 02 — Durable agent harness
+
+Run from repository root with the Lab 01 MCP server and Elasticsearch configured.
+Use `python -m harness.run_task start local "<goal>" --result "<result>" --context 32768`
+or `start web` for topic-only research. `python -m harness.run_task status TASK_ID`
+shows durable state. Resume only after the previous worker stops with
+`python -m harness.run_task resume TASK_ID --worker-stopped`.
+The task management CLI also supports pause and cancel (`python -m harness.task_cli --help`).
+
+The library ReAct agent uses a pre-model hook, model-boundary context recheck,
+SQLite task and graph checkpoints, and full output artifacts. The conservative
+UTF-8 byte estimate is not an exact Qwen tokenizer. Working context is 32768,
+with 4096 output reserve and 1024 estimation margin; default cumulative token
+budget is 250000. The advertised endpoint model is qwen3.8-27b; actual combined
+context capacity is not independently established. Search and HTTP counters are
+separate. The 2 MB download cap is per response, and downloaded_bytes counts
+successfully stored bodies, not failed/partial transfers. Recovery does not
+promise exactly-once remote effects; stop the old worker before resuming.
+
+Generate synthetic local documents using `python scripts/generate_lab02_documents.py --help`.
+Web research uses discovered URLs, exact readable-artifact quotations and
+source identity deduplication (arXiv variants, identical content hashes).
+Different documentation pages from one publisher may count separately.
+Synthesis uses stable evidence IDs and no tools. Structural checks are not
+semantic entailment checks. Review the report manually, then run:
+
+```
+python -m harness.review TASK_ID --report traces/reviewed_report.md
+python -m harness.review TASK_ID --report traces/reviewed_report.md --approve --reason "Human reviewed evidence and claims"
+```
+
+The approval transaction preserves the candidate artifact and records a separate
+approved report. Never approve a report without checking its claims and omissions.
+Lab 03 can reuse task state, budget/guardrail wrappers, artifacts, and checkpoint integration.
+
+Observed development results (not a controlled baseline): local clean run
+55577 tokens, 5 compactions, five control facts; web recovered run 221231
+accounted tokens, 13 compactions, 11 searches, 5 fetched pages, 7 evidence
+records, candidate saved. The web candidate required citation and grounding
+corrections. Earlier web run consumed 384511 tokens without a usable report.
+Fresh final-version runs and a controlled baseline remain to be verified.

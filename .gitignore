@@ -17,3 +17,16 @@ venv/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Lab02 runtime state
+/artifacts/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Temporary archives
+*.zip
+
+# Coverage
+.coverage
+htmlcov/

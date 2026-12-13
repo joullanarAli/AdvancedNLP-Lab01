@@ -1,0 +1,78 @@
+Status: paused
+Stop reason: Total token budget exhausted
+Limits: {
+  "max_total_tokens": 400000,
+  "max_steps": 100,
+  "max_tool_calls": 300,
+  "max_search_requests": 20,
+  "max_http_requests": 60,
+  "working_context_tokens": 32768,
+  "output_reserve_tokens": 4096,
+  "estimation_margin_tokens": 1024,
+  "max_tool_output_tokens": 1500,
+  "max_step_output_tokens": 4000,
+  "llm_timeout_seconds": 60.0,
+  "tool_timeout_seconds": 30.0,
+  "http_timeout_seconds": 20.0,
+  "max_runtime_seconds": 1800.0,
+  "max_retries": 2,
+  "retry_backoff_seconds": 1.0,
+  "max_redirects": 5,
+  "max_download_bytes": 2000000
+}
+Usage: {
+  "input_tokens": 341200,
+  "output_tokens": 37517,
+  "reserved_tokens": 0,
+  "estimated_tokens": 0,
+  "model_calls": 86,
+  "failed_model_calls": 0,
+  "compaction_calls": 0,
+  "compactions": 72,
+  "steps": 86,
+  "tool_calls": 123,
+  "failed_tool_calls": 14,
+  "search_requests": 19,
+  "http_requests": 9,
+  "redirects": 1,
+  "retries": 0,
+  "cache_hits": 0,
+  "downloaded_bytes": 1146146,
+  "elapsed_seconds": 463.1880000000274
+}
+Accounted tokens: 378717
+Search queries: 19
+URL queue: {'pending': 68, 'done': 7, 'skipped': 6, 'error': 1}
+Evidence count: 6
+
+Evidence 1
+Source: https://arxiv.org/abs/2310.08560
+Claim: MemGPT introduces virtual context management inspired by OS hierarchical memory (fast/slow memory tiers plus interrupts) to give LLMs extended context and long-term memory across multi-session chat and document analysis.
+Quote: To enable using context beyond limited context windows, we propose virtual context management, a technique drawing inspiration from hierarchical memory systems in traditional operating systems that provide the appearance of large memory resources through data movement between fast and slow memory. Using this technique, we introduce MemGPT (Memory-GPT), a system that intelligently manages different memory tiers in order to effectively provide extended context within the LLM's limited context window, and utilizes interrupts to manage control flow between itself and the user.
+
+Evidence 2
+Source: https://docs.langchain.com/oss/javascript/langgraph/persistence.md
+Claim: LangGraph checkpointers provide short-term thread-scoped state persistence (conversation continuity, fault tolerance); stores provide long-term cross-thread memory.
+Quote: persist a thread's graph state as checkpoints. Use them for short-term, thread-scoped memory, including conversation continuity, human-in-the-loop workflows, time travel, and fault tolerance.
+
+Evidence 3
+Source: https://ar5iv.labs.arxiv.org/html/2310.08560
+Claim: MemGPT evicts overflow conversation history from the main context into persistent recall storage that is retained indefinitely and retrievable via function calls, providing long-term external memory.
+Quote: Once the queue is flushed, the evicted messages are no longer in-context and immediately viewable to the LLM, however they are stored indefinitely in recall storage and readable via MemGPT function calls.
+
+Evidence 4
+Source: https://developers.openai.com/api/docs/guides/conversation-state.md
+Claim: OpenAI's Conversations API persists conversation state as a durable server-side object usable across sessions, devices, or jobs, storing items such as messages, tool calls, and tool outputs.
+Quote: The [Conversations API](https://developers.openai.com/api/reference/resources/conversations/methods/create) works with the [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) to persist conversation state as a long-running object with its own durable identifier. After creating a conversation object, you can keep using it across sessions, devices, or jobs.
+
+Conversations store items, which can be messages, tool calls, tool outputs, and other data.
+
+Evidence 5
+Source: https://arxiv.org/abs/2504.19413
+Claim: Mem0 is a scalable memory-centric architecture that dynamically extracts, consolidates, and retrieves salient information from conversations to maintain consistency over multi-session dialogues beyond fixed context windows.
+Quote: We introduce Mem0, a scalable memory-centric architecture that addresses this issue by dynamically extracting, consolidating, and retrieving salient information from ongoing conversations.
+
+Evidence 6
+Source: https://docs.crewai.com/v1.15.44/en/guides/flows/mastering-flow-state
+Claim: CrewAI Flows supports persisting flow state across executions via a @persist() decorator, enabling workflows that can be paused, resumed, and recovered after failures.
+Quote: One of CrewAI’s most powerful features is the ability to persist flow state across executions. This enables workflows that can be paused, resumed, and even recovered after failures.

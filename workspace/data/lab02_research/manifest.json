@@ -1,0 +1,23 @@
+[
+  {
+    "path": "evaluation_protocol.md",
+    "origin": "Deterministic synthetic IR calculations",
+    "pages": 1,
+    "bytes": 143,
+    "sha256": "22e2768c5ce027dca4a8af9b3432a6effbff48031d60c955deb2353a520fb2dc"
+  },
+  {
+    "path": "ranking_limitations.md",
+    "origin": "Deterministic synthetic IR calculations",
+    "pages": 1,
+    "bytes": 155,
+    "sha256": "ba30a3f4448951f0e9cdb392d0c1dcc651965beb3836060fff1dcb4b66474957"
+  },
+  {
+    "path": "retrieval_experiments.md",
+    "origin": "Deterministic synthetic IR calculations",
+    "pages": 520,
+    "bytes": 1536573,
+    "sha256": "4f5cc7443109c83c6ef020d28551bed787739a859e68f7f39b23b324e621fa42"
+  }
+]

@@ -1,0 +1,42 @@
+TASK_ID: dd915aaf13ab43d5b94a2b3cf03629cb
+python : D:\2025-2026\S3\AdvancedNLP\lab02_venv\Lib\site-packages\pydantic_settings\sources\utils.py:47: IncompleteFieldDefinitionWarning: Field 'lifespan' has an
+incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on
+the model where the field is defined, once all the referenced types are defined.
+At line:1 char:1
++ python -m harness.run_task start local `
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\2025-2026\S3...es are defined.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+  warnings.warn(
+HEAD http://localhost:9200/lab02_excerpts [status:200 duration:0.010s]
+Processing request of type ListToolsRequest
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\2025-2026\S3\AdvancedNLP\Task1v2\harness\run_task.py", line 62, in <module>
+    if __name__=='__main__': main()
+                             ^^^^^^
+  File "D:\2025-2026\S3\AdvancedNLP\Task1v2\harness\run_task.py", line 61, in main
+    asyncio.run(run(p.parse_args()))
+  File "C:\Program Files\python\Lib\asyncio\runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "C:\Program Files\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\python\Lib\asyncio\base_events.py", line 687, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "D:\2025-2026\S3\AdvancedNLP\Task1v2\harness\run_task.py", line 42, in run
+    snap=await agent.aget_state(config)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\2025-2026\S3\AdvancedNLP\lab02_venv\Lib\site-packages\langgraph\pregel\main.py", line 1302, in aget_state
+    saved = await checkpointer.aget_tuple(config)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\2025-2026\S3\AdvancedNLP\lab02_venv\Lib\site-packages\langgraph\checkpoint\sqlite\aio.py", line 329, in aget_tuple
+    await self.setup()
+  File "D:\2025-2026\S3\AdvancedNLP\lab02_venv\Lib\site-packages\langgraph\checkpoint\sqlite\aio.py", line 283, in setup
+    if not self.conn.is_alive():
+           ^^^^^^^^^^^^^^^^^^
+AttributeError: 'Connection' object has no attribute 'is_alive'

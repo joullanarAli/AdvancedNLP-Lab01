@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-8.4.2, pluggy-1.7.0 -- D:\2025-2026\S3\AdvancedNLP\lab02_venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\2025-2026\S3\AdvancedNLP\Task1v2
+plugins: anyio-4.16.0, langsmith-0.16.12, asyncio-1.2.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 2 items
+
+tests/test_review.py::test_approval PASSED                               [ 50%]
+tests/test_review.py::test_reject_empty PASSED                           [100%]
+
+============================== 2 passed in 0.42s ==============================

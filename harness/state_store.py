@@ -569,6 +569,31 @@ class StateStore:
                 payload=payload,
             )
 
+    def approve_report(self, task_id, report, reason):
+        """Atomically record explicit human review and complete a paused task."""
+        from harness.completion import finalize_checks_for_approval
+        from harness.artifacts import ArtifactStore
+        import hashlib
+        if not reason.strip():
+            raise ValueError('Review reason required')
+        with self._transaction() as connection:
+            state = self._decode_state(self._get_task_row(connection, task_id))
+            if state.status != TaskStatus.PAUSED or state.usage.reserved_tokens:
+                raise StateStoreError('Approval requires paused task with no reservations')
+            issues = finalize_checks_for_approval(state, report)
+            if issues:
+                raise ValueError('; '.join(issues))
+            artifacts = ArtifactStore(state.spec.root, task_id)
+            aid = artifacts.put('approved-report:'+hashlib.sha256(report.encode()).hexdigest(), 'approved_report', report)
+            state.progress.summary = report
+            if aid not in state.progress.artifact_ids:
+                state.progress.artifact_ids.append(aid)
+            state.progress.completion_criteria = ['Structural checks passed; human review explicitly approved']
+            state.transition(TaskStatus.RUNNING)
+            state = self._save_task_in_transaction(connection, state, event_type='review_started')
+            state.transition(TaskStatus.COMPLETED, reason=reason)
+            return self._save_task_in_transaction(connection, state, event_type='report_approved', payload={'artifact_id':aid,'review_reason':reason})
+
     def transition(
         self,
         task_id: str,
@@ -1127,7 +1152,7 @@ class StateStore:
 
     def increase_limits(self, task_id: str, changes: dict, *, reason: str) -> TaskState:
         """Trusted CLI only; never expose as an agent tool."""
-        allowed = {"max_total_tokens", "max_steps", "max_tool_calls", "max_search_requests",
+        allowed = {"working_context_tokens", "max_total_tokens", "max_steps", "max_tool_calls", "max_search_requests",
                    "max_http_requests", "max_runtime_seconds", "max_retries", "max_redirects"}
         if not changes or not set(changes) <= allowed or not isinstance(reason, str) or not reason.strip():
             raise ValueError("Explicit increases and reason required")

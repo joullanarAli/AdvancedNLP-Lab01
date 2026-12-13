@@ -1,8 +1,9 @@
 """Selective UTF-8 document access; page markers are exact standalone lines."""
 import hashlib
 import re
+import json
 from harness.guardrails import resolve_workspace_path
-from harness.task import ProcessedRange
+from harness.task import ProcessedRange, EvidenceRecord, TaskKind
 
 PAGE = re.compile(r'^=== PAGE (\d+) ===$')
 
@@ -35,15 +36,28 @@ class Documents:
             if any(p not in bounds for p in range(start,end+1)): raise ValueError('Unknown page')
             first = bounds[start]
             last = min((v-1 for v in bounds.values() if v > bounds[end]), default=len(lines))
-        if last > len(lines): raise ValueError('Range outside document')
+        if first > len(lines): raise ValueError(f'Range outside document; total lines={len(lines)}')
+        last = min(last, len(lines))
         text = '\n'.join(lines[first-1:last])
         if len(text.encode()) > 24000: raise ValueError('Use smaller line ranges')
         record = ProcessedRange(document_id=doc_id,path=path,content_hash=digest,start_line=first,end_line=last,start_page=start if pages else None,end_page=end if pages else None)
         state = self.store.load_task(self.task_id)
+        changed = False
         if not any(r.model_dump(exclude={'processed_at'}) == record.model_dump(exclude={'processed_at'}) for r in state.progress.processed_ranges):
             state.progress.processed_ranges.append(record)
+            changed = True
+        # Preserve source passages, not inferred claims. JSON metadata is not evidence.
+        if text.strip() and path.lower().endswith(('.md', '.txt')):
+            def page_at(line):
+                return next((p for p, pos in sorted(bounds.items(), key=lambda x:x[1], reverse=True) if pos <= line), None)
+            p1, p2 = page_at(first), page_at(last)
+            key = hashlib.sha256(json.dumps([doc_id,digest,first,last]).encode()).hexdigest()
+            if not any(e.evidence_id == key for e in state.progress.evidence):
+                state.progress.evidence.append(EvidenceRecord(evidence_id=key,claim='Verbatim source passage (not an inferred conclusion)',quote=text,source_kind=TaskKind.LOCAL,source_ref=path,document_id=doc_id,content_hash=digest,start_line=first,end_line=last,start_page=p1 if p2 is not None else None,end_page=p2 if p1 is not None else None))
+                changed = True
+        if changed:
             self.store.save_task(state,event_type='document_range_read')
-        return record.model_dump(mode='json') | {'text':text}
+        return record.model_dump(mode='json') | {'text':text,'total_lines':len(lines),'total_pages':len(bounds),'clamped':not pages and last != end}
 
     def search(self,path,query,limit=10):
         if not query or type(limit) is not int or not 1<=limit<=30: raise ValueError('Invalid search')

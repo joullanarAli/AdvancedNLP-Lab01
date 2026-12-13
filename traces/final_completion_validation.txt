@@ -1,0 +1,20 @@
+
+========== LOCAL ==========
+Task: 3e418b2615d049e29838ec79db6f8942
+Status: completed
+Evidence: 11
+Total tokens: 72599
+Reserved tokens: 0
+Model calls: 15
+Compactions: 4
+
+========== WEB ==========
+Task: ad56740926de4a8bbc9787b35360e7c9
+Status: completed
+Evidence: 5
+Total tokens: 181465
+Reserved tokens: 0
+Model calls: 47
+Compactions: 11
+
+Both reviewed tasks successfully completed.

@@ -1,0 +1,7 @@
+{
+  "1": "CONTROL-A: collection contains 12000 synthetic records.",
+  "130": "CONTROL-B: relevance labels use grades 0 through 3.",
+  "260": "CONTROL-C: evaluation cutoff is 20.",
+  "390": "CONTROL-D: latency budget is 80 milliseconds.",
+  "520": "CONTROL-E: holdout queries must never tune parameters."
+}

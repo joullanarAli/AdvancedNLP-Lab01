@@ -46,3 +46,20 @@ def test_zero_search(tmp_path,monkeypatch):
     w=make(tmp_path,monkeypatch,lambda r: httpx.Response(200),max_search_requests=0)
     with pytest.raises(BudgetExceededError): asyncio.run(w.search('topic'))
     assert w.state().usage.search_requests==0
+
+def test_readable_evidence(tmp_path,monkeypatch):
+    html='<html><head><script>noise</script></head><body><p>State <b>persists</b> across restarts.</p></body></html>'
+    w=make(tmp_path,monkeypatch,lambda r:httpx.Response(200,text=html))
+    async def run():
+        await w.search('topic'); url='https://example.org/0'; w.select(url,'relevant')
+        a=await w.fetch(url)
+        assert w.artifacts.read(a['artifact_id'])['text']=='State persists across restarts.'
+        e=w.save_quote(url,'State is durable','State persists across restarts.')
+        assert w.save_quote(url,'State is durable','State persists across restarts.')==e
+        with pytest.raises(ValueError): w.save_quote(url,'bad','noise')
+        assert len(w.state().progress.evidence)==1
+        assert w.state().usage.downloaded_bytes==len(html.encode())
+        assert len(w.state().progress.artifact_ids)==2
+        await w.fetch(url)
+        assert w.state().usage.cache_hits==1
+    asyncio.run(run())

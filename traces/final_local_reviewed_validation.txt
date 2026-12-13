@@ -1,0 +1,1 @@
+Structural checks passed; semantic accuracy requires human review.
