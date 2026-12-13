@@ -188,7 +188,7 @@ async def build_agent():
         base_url=os.getenv('ITMO_LLM_BASE_URL', 'http://10.32.2.11:35000/v1'),
         api_key=token, temperature=0.1, max_tokens=4096, timeout=60, max_retries=1)
     prompt = (ROOT / 'prompts/system_prompt.txt').read_text(encoding='utf-8')
-    agent = create_react_agent(llm, all_tools, state_modifier=prompt)
+    agent = create_react_agent(llm, all_tools, prompt=prompt, version="v2")
     log('startup', model=llm.model_name, tools=sorted(t.name for t in all_tools))
     return agent, managed
 
