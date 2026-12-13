@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def test():
+def _run_checks():
     with tempfile.TemporaryDirectory() as tmp:
         workspace = pathlib.Path(tmp)
 
@@ -29,6 +29,9 @@ def test():
             update_path,
         )
 
+        assert INDEX == os.environ["ELASTIC_INDEX"]
+        assert INDEX.startswith("lab01_excerpts_test_")
+
         old_path = "data/courses/test_document.md"
         new_path = "data/projects/test_document.md"
 
@@ -36,7 +39,7 @@ def test():
         destination = workspace / new_path
 
         source.parent.mkdir(parents=True)
-        destination.parent.mkdir(parents=True)
+        destination.parent.mkdir(parents=True, exist_ok=True)
 
         text = "Neural networks\nTest document"
         source.write_bytes(text.encode("utf-8"))
@@ -239,5 +242,12 @@ def test():
                 print(f"Temporary index deleted: {INDEX}")
 
 
+def test():
+    # Isolate environment and import-time MCP configuration in a fresh process.
+    import subprocess
+    result = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve())], cwd=ROOT, timeout=180)
+    assert result.returncode == 0, f"MCP verification subprocess failed: {result.returncode}"
+
+
 if __name__ == "__main__":
-    test()
+    _run_checks()

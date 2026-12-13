@@ -25,7 +25,7 @@ def check(name, condition):
         print(f"[FAIL] {name}")
 
 
-def test():
+def _run_checks():
     # Create an independent fixture; never read the demonstration catalog.
     data = b"# Neural Networks\n\nNeural networks learn representations.\nEvaluation uses held-out data.\n"
     document = {
@@ -170,7 +170,7 @@ def test():
     ]
 
     for name, changes in invalid_cases:
-        invalid_excerpt = {
+        invalid_excerpt = changes if name == "Incomplete excerpt rejected" else {
             **excerpt,
             **changes,
         }
@@ -220,6 +220,13 @@ def test():
     )
 
 
+def test():
+    # Isolate environment and import-time MCP configuration in a fresh process.
+    import subprocess
+    result = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve())], cwd=ROOT, timeout=180)
+    assert result.returncode == 0, f"MCP verification subprocess failed: {result.returncode}"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lab01_mcp_test_") as tmp:
         test_index = f"lab01_excerpts_test_{uuid4().hex}"
@@ -238,7 +245,7 @@ if __name__ == "__main__":
         print(f"Temporary test workspace: {WORKSPACE}")
         print(f"Temporary test index: {INDEX}")
         try:
-            test()
+            _run_checks()
         finally:
             try:
                 ES.indices.delete(index=test_index, ignore_unavailable=True)

@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def test():
+def _run_checks():
     with tempfile.TemporaryDirectory() as tmp:
         # Simulate an unavailable Elasticsearch endpoint.
         os.environ["ELASTIC_URL"] = "http://127.0.0.1:1"
@@ -107,5 +107,12 @@ def test():
         print("Total:  5")
 
 
+def test():
+    # Isolate environment and import-time MCP configuration in a fresh process.
+    import subprocess
+    result = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve())], cwd=ROOT, timeout=180)
+    assert result.returncode == 0, f"MCP verification subprocess failed: {result.returncode}"
+
+
 if __name__ == "__main__":
-    test()
+    _run_checks()

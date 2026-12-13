@@ -1,0 +1,112 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-8.4.2, pluggy-1.7.0 -- D:\2025-2026\S3\AdvancedNLP\lab02_venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\2025-2026\S3\AdvancedNLP\Task1v2
+plugins: anyio-4.16.0, langsmith-0.16.12, asyncio-1.2.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 67 items
+
+tests/test_checkpoint_restart.py::test_checkpoint_survives_process_restart [PROCESS 1] {'stage': 'start', 'thread_id': 'lab02-checkpoint-test', 'message_count': 2, 'checkpoint_saved': True, 'hook_calls': 1}
+Checkpoint database created.
+First process exited successfully.
+[PROCESS 2] {'stage': 'resume', 'thread_id': 'lab02-checkpoint-test', 'restored_messages': 2, 'final_message_count': 4, 'control_fact_retained': True, 'control_constraint_retained': True, 'hook_calls': 1, 'final_response': 'Continued from saved progress.'}
+
+=== Restart verification ===
+Independent Python processes: 2
+Persistent SQLite database: PASSED
+Same thread ID: PASSED
+History restoration: PASSED
+Control fact retention: PASSED
+User constraint retention: PASSED
+Continuation: PASSED
+ALL CHECKPOINT ASSERTIONS PASSED
+PASSED
+tests/test_state_store.py::test_database_created PASSED
+tests/test_state_store.py::test_create_and_load PASSED
+tests/test_state_store.py::test_missing_task PASSED
+tests/test_state_store.py::test_duplicate_task_rejected PASSED
+tests/test_state_store.py::test_duplicate_thread_rejected PASSED
+tests/test_state_store.py::test_new_task_requires_revision_zero PASSED
+tests/test_state_store.py::test_new_task_requires_queued_status PASSED
+tests/test_state_store.py::test_status_filter PASSED
+tests/test_state_store.py::test_persistent_progress PASSED
+tests/test_state_store.py::test_stale_revision_rejected PASSED
+tests/test_state_store.py::test_counter_decrease_rejected PASSED
+tests/test_state_store.py::test_reservation_reconciliation PASSED
+tests/test_state_store.py::test_unauthorized_configuration_change PASSED
+tests/test_state_store.py::test_invalid_persistent_transition PASSED
+tests/test_state_store.py::test_terminal_state_cannot_change PASSED
+tests/test_state_store.py::test_pause_requires_reason PASSED
+tests/test_state_store.py::test_pause_resume_retains_usage PASSED
+tests/test_state_store.py::test_state_and_event_transaction_rollback PASSED
+tests/test_state_store.py::test_operation_deduplication PASSED
+tests/test_state_store.py::test_operation_request_conflict PASSED
+tests/test_state_store.py::test_operation_type_conflict PASSED
+tests/test_state_store.py::test_operation_requires_running_task PASSED
+tests/test_state_store.py::test_operation_finish_is_idempotent PASSED
+tests/test_state_store.py::test_conflicting_final_result PASSED
+tests/test_state_store.py::test_failed_operation_persisted PASSED
+tests/test_state_store.py::test_unfinished_operation_persisted PASSED
+tests/test_state_store.py::test_operation_transaction_rollback PASSED
+tests/test_state_store.py::test_cross_process_recovery
+Cross-process recovery results:
+{
+  "task_id": "c7d11074e74d4c5d8b80902da6764f4f",
+  "thread_id": "c8f2dd61098d403b9f3917d1cee725ac",
+  "status": "running",
+  "tokens": 1500,
+  "steps": 3,
+  "queue_size": 2,
+  "evidence_count": 1,
+  "operation_count": 1
+}
+CROSS-PROCESS RECOVERY PASSED
+PASSED
+tests/test_state_store.py::test_transaction_aware_state_save PASSED
+tests/test_state_store.py::test_transaction_aware_save_rollback PASSED
+tests/test_state_store.py::test_atomic_operation_and_state_update PASSED
+tests/test_state_store.py::test_resource_accounting_audit_event PASSED
+tests/test_artifacts.py::test_restart PASSED
+tests/test_artifacts.py::test_replay PASSED
+tests/test_artifacts.py::test_corruption PASSED
+tests/test_artifacts.py::test_escape PASSED
+tests/test_artifacts.py::test_range[-1-1] PASSED
+tests/test_artifacts.py::test_range[0-0] PASSED
+tests/test_artifacts.py::test_range[0-10001] PASSED
+tests/test_artifacts.py::test_range[True-1] PASSED
+tests/test_compaction.py::test_automatic_compactions {"event": "context_compacted", "before": 11576, "after": 6796, "artifact_id": "8c4f59d2025517c16a1939b3726aadbf8716605221f0f8b49de61f355d8644ed", "evidence_count": 0}
+{"event": "context_compacted", "before": 12385, "after": 6796, "artifact_id": "e213620d04cd41cfbc8dc7762481106fd158ff9186ac793685bfc19f3b12a854", "evidence_count": 0}
+{"event": "context_compacted", "before": 12385, "after": 6796, "artifact_id": "cf66b5b2b06a5f795571d2a6e5f4f9aa6e37128e2cdb37d7298c4f61ef84a297", "evidence_count": 0}
+{"event": "context_compacted", "before": 12385, "after": 6796, "artifact_id": "b48832a74914f4b65b40bc3393ed4396b6ec29326deb19d555ed36f49e754806", "evidence_count": 0}
+[{'before': 398, 'after': 398, 'compacted': False}, {'before': 5987, 'after': 5987, 'compacted': False}, {'before': 11576, 'after': 6796, 'compacted': True, 'artifact_id': '8c4f59d2025517c16a1939b3726aadbf8716605221f0f8b49de61f355d8644ed'}, {'before': 12385, 'after': 6796, 'compacted': True, 'artifact_id': 'e213620d04cd41cfbc8dc7762481106fd158ff9186ac793685bfc19f3b12a854'}, {'before': 12385, 'after': 6796, 'compacted': True, 'artifact_id': 'cf66b5b2b06a5f795571d2a6e5f4f9aa6e37128e2cdb37d7298c4f61ef84a297'}, {'before': 12385, 'after': 6796, 'compacted': True, 'artifact_id': 'b48832a74914f4b65b40bc3393ed4396b6ec29326deb19d555ed36f49e754806'}]
+PASSED
+tests/test_budget.py::test_reserve_and_reconcile PASSED
+tests/test_budget.py::test_duplicate PASSED
+tests/test_budget.py::test_denial_persists_pause PASSED
+tests/test_budget.py::test_context_denial PASSED
+tests/test_budget.py::test_failure[True] PASSED
+tests/test_budget.py::test_failure[False] PASSED
+tests/test_budget.py::test_recovery PASSED
+tests/test_budget.py::test_overrun PASSED
+tests/test_budget.py::test_bypass_rejected PASSED
+tests/test_budget.py::test_atomic_rollback[False] PASSED
+tests/test_budget.py::test_atomic_rollback[True] PASSED
+tests/test_budget.py::test_concurrent_reservations PASSED
+tests/test_budget.py::test_invalid_input[-1] PASSED
+tests/test_budget.py::test_invalid_input[True] PASSED
+tests/test_budget.py::test_invalid_input[1.5] PASSED
+tests/test_budget.py::test_invalid_input[10] PASSED
+tests/test_budget.py::test_action_limit[step-steps-max_steps] PASSED
+tests/test_budget.py::test_action_limit[tool-tool_calls-max_tool_calls] PASSED
+tests/test_budget.py::test_action_limit[search-search_requests-max_search_requests] PASSED
+tests/test_budget.py::test_action_limit[http-http_requests-max_http_requests] PASSED
+tests/test_budget.py::test_action_failure_and_recovery PASSED
+tests/test_budget.py::test_action_bypass PASSED
+tests/test_budget.py::test_action_rollback[False] PASSED
+tests/test_budget.py::test_action_rollback[True] PASSED
+tests/test_integrated.py::test_guarded_react {"event": "model_call", "estimate": 4444, "output_reserve": 4096, "working_limit": 32768, "usage": {}, "finish_reason": null, "error": null}
+{"event": "tool_result", "name": "read_range", "args": {"path": "doc.txt", "start": 1, "end": 1}, "preview": "{\"document_id\": \"df545148ea6550c36948a4ea633144a5069e26e1f4d8d620c0c3bfac6d4f7c7d\", \"path\": \"doc.txt\", \"content_hash\": \"dd8b1846f7e1e229f8e64baf9c56b907e372ca17c8ca0849c35c13aab537fd6a\", \"start_line\": 1, \"end_line\": 1, \"start_page\": null, \"end_page\": null, \"processed_at\": \"2026-12-13T22:07:21.740925Z\", \"text\": \"Verified fact\", \"total_lines\": 1, \"total_pages\": 0, \"clamped\": false}"}
+{"event": "model_call", "estimate": 5616, "output_reserve": 4096, "working_limit": 32768, "usage": {}, "finish_reason": null, "error": null}
+PASSED
+
+============================= 67 passed in 11.54s =============================

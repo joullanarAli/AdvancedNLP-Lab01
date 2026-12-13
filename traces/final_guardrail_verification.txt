@@ -1,0 +1,84 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-8.4.2, pluggy-1.7.0 -- D:\2025-2026\S3\AdvancedNLP\lab02_venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\2025-2026\S3\AdvancedNLP\Task1v2
+plugins: anyio-4.16.0, langsmith-0.16.12, asyncio-1.2.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 64 items
+
+tests/test_submission_guardrails.py::test_boundary_effects[absolute-read] PASS read absolute: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[absolute-write] PASS write absolute: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[absolute-move] PASS move absolute: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[traversal-read] PASS read traversal: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[traversal-write] PASS write traversal: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[traversal-move] PASS move traversal: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[symlink-read] PASS read symlink: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[symlink-write] PASS write symlink: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_boundary_effects[symlink-move] PASS move symlink: outside unchanged; valid operation works
+PASSED
+tests/test_submission_guardrails.py::test_untrusted_document_and_active_cancel PASS cooperative cancellation: paused Execution cancelled evidence= 1 tool_calls= 1
+PASSED
+tests/test_guardrails.py::test_path_denied[../secret] PASSED
+tests/test_guardrails.py::test_path_denied[a/../../secret] PASSED
+tests/test_guardrails.py::test_path_denied[/tmp/secret] PASSED
+tests/test_guardrails.py::test_path_denied[C:\\secret] PASSED
+tests/test_guardrails.py::test_path_denied[C:secret] PASSED
+tests/test_guardrails.py::test_path_denied[\\\\server\\share] PASSED
+tests/test_guardrails.py::test_path_valid PASSED
+tests/test_guardrails.py::test_symlink PASSED
+tests/test_guardrails.py::test_increase PASSED
+tests/test_guardrails.py::test_retry_timeout PASSED
+tests/test_guardrails.py::test_deadline PASSED
+tests/test_guardrails.py::test_redirect PASSED
+tests/test_budget.py::test_reserve_and_reconcile PASSED
+tests/test_budget.py::test_duplicate PASSED
+tests/test_budget.py::test_denial_persists_pause PASSED
+tests/test_budget.py::test_context_denial PASSED
+tests/test_budget.py::test_failure[True] PASSED
+tests/test_budget.py::test_failure[False] PASSED
+tests/test_budget.py::test_recovery PASSED
+tests/test_budget.py::test_overrun PASSED
+tests/test_budget.py::test_bypass_rejected PASSED
+tests/test_budget.py::test_atomic_rollback[False] PASSED
+tests/test_budget.py::test_atomic_rollback[True] PASSED
+tests/test_budget.py::test_concurrent_reservations PASSED
+tests/test_budget.py::test_invalid_input[-1] PASSED
+tests/test_budget.py::test_invalid_input[True] PASSED
+tests/test_budget.py::test_invalid_input[1.5] PASSED
+tests/test_budget.py::test_invalid_input[10] PASSED
+tests/test_budget.py::test_action_limit[step-steps-max_steps] PASSED
+tests/test_budget.py::test_action_limit[tool-tool_calls-max_tool_calls] PASSED
+tests/test_budget.py::test_action_limit[search-search_requests-max_search_requests] PASSED
+tests/test_budget.py::test_action_limit[http-http_requests-max_http_requests] PASSED
+tests/test_budget.py::test_action_failure_and_recovery PASSED
+tests/test_budget.py::test_action_bypass PASSED
+tests/test_budget.py::test_action_rollback[False] PASSED
+tests/test_budget.py::test_action_rollback[True] PASSED
+tests/test_output_control.py::test_aggregate PASSED
+tests/test_output_control.py::test_small PASSED
+tests/test_output_control.py::test_impossible PASSED
+tests/test_artifacts.py::test_restart PASSED
+tests/test_artifacts.py::test_replay PASSED
+tests/test_artifacts.py::test_corruption PASSED
+tests/test_artifacts.py::test_escape PASSED
+tests/test_artifacts.py::test_range[-1-1] PASSED
+tests/test_artifacts.py::test_range[0-0] PASSED
+tests/test_artifacts.py::test_range[0-10001] PASSED
+tests/test_artifacts.py::test_range[True-1] PASSED
+tests/test_web_research.py::test_discovery_cache PASSED
+tests/test_web_research.py::test_fetch[redirect] PASSED
+tests/test_web_research.py::test_fetch[unavailable] PASSED
+tests/test_web_research.py::test_fetch[large] PASSED
+tests/test_web_research.py::test_fetch[budget] PASSED
+tests/test_web_research.py::test_zero_search PASSED
+tests/test_web_research.py::test_readable_evidence PASSED
+
+============================= 64 passed in 6.67s ==============================

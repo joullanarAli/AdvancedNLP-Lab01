@@ -1,0 +1,29 @@
+{
+  "model_calls": 3,
+  "tool_calls": 8,
+  "input_tokens": 6481,
+  "output_tokens": 523,
+  "peak_actual_input": 4393,
+  "peak_estimated_input": 32040,
+  "compactions": 0,
+  "failed_model_calls": 0,
+  "failed_tool_calls": 0,
+  "estimated_failed_tokens": 0,
+  "missing_usage_calls": 0,
+  "accounted_seconds": 5.297000000013213,
+  "status": "incomplete",
+  "stop_reason": "RuntimeError: Working context exhausted without compaction",
+  "wall_seconds": 6.718000000000757,
+  "control_issues": [
+    "Report lacks exact quote or location for CONTROL-A",
+    "Report lacks exact quote or location for CONTROL-B",
+    "Report lacks exact quote or location for CONTROL-C",
+    "Report lacks exact quote or location for CONTROL-D",
+    "Report lacks exact quote or location for CONTROL-E"
+  ],
+  "correct_control_facts": 0,
+  "total_tokens": 7004,
+  "model": "qwen3.8-27b",
+  "report": "",
+  "comparison_limitations": "Same goal and documents; three selective tools, full bounded ranges, no artifact offloading, MCP, persistent evidence or synthesis. Same conservative working-context stop. Single run; report fact score is not full semantic accuracy."
+}
