@@ -3,8 +3,8 @@ import argparse
 import json
 from pathlib import Path
 from lab04.identity import ingestion_id
-from lab03.corpus import digest, source
-from lab03.ingest import MARK, run
+from hierarchical_retrieval.corpus import digest, source
+from hierarchical_retrieval.ingest import MARK, run
 from harness.task import TaskSpec, TaskState, TaskLimits, TaskStatus
 from harness.state_store import StateStore, TaskNotFoundError
 

@@ -7,7 +7,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.common import WorkflowIDReusePolicy
 from lab04.config import Config
 from lab04.identity import ingestion_id
-from lab03.corpus import digest
+from hierarchical_retrieval.corpus import digest
 
 async def main():
     load_dotenv()
