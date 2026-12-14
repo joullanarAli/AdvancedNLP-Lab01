@@ -42,8 +42,8 @@ The original Lab 01 implementation is available in the repository's earlier hist
 
 ### 3.1 Ingestion Agent
 
-- `lab03/ingest.py`: separate agentic ingestion CLI with bounded per-document organization and indexing stages and persistent task state.
-- `lab03/indexer.py`: validates deterministic identifiers and writes L1/L2 representations to Elasticsearch.
+- `hierarchical_retrieval/ingest.py`: separate agentic ingestion CLI with bounded per-document organization and indexing stages and persistent task state.
+- `hierarchical_retrieval/indexer.py`: validates deterministic identifiers and writes L1/L2 representations to Elasticsearch.
 - Reuses the Lab 01 organizer, catalog, skills, and MCP integration.
 - Reuses the Lab 02 harness for execution limits, checkpoints, resource accounting, and recovery.
 - Preserves stable document IDs when documents are moved.
@@ -54,9 +54,9 @@ The original Lab 01 implementation is available in the repository's earlier hist
 
 The hierarchical corpus implementation is provided by:
 
-- `lab03/corpus.py`
-- `lab03/schema.py`
-- `lab03/retrieval.py`
+- `hierarchical_retrieval/corpus.py`
+- `hierarchical_retrieval/schema.py`
+- `hierarchical_retrieval/retrieval.py`
 
 The corpus is organized into three levels:
 
@@ -114,8 +114,8 @@ Dependencies and embedding-model settings are pinned for reproducibility.
 
 Implemented in:
 
-- `lab03/chat.py`
-- `lab03/agents.py`
+- `hierarchical_retrieval/chat.py`
+- `hierarchical_retrieval/agents.py`
 
 The main agent:
 
@@ -133,9 +133,9 @@ The main agent:
 
 Implemented in:
 
-- `lab03/delegation.py`
-- `lab03/observations.py`
-- `lab03/deep_report.py`
+- `hierarchical_retrieval/delegation.py`
+- `hierarchical_retrieval/observations.py`
+- `hierarchical_retrieval/deep_report.py`
 
 The deep-search subagent:
 
@@ -157,8 +157,8 @@ The CLI renders the grounded result artifact from observed searches and verified
 
 Implemented in:
 
-- `lab03/exhaustive.py`
-- `lab03/coverage_tools.py`
+- `hierarchical_retrieval/exhaustive.py`
+- `hierarchical_retrieval/coverage_tools.py`
 
 The exhaustive-search implementation uses:
 
@@ -221,7 +221,7 @@ Runtime databases and artifacts under `artifacts/` are excluded from submission.
 .
 ├── harness/
 │   └── Shared durable agent harness from Lab 02
-├── lab03/
+├── hierarchical_retrieval/
 │   ├── agents.py
 │   ├── audit.py
 │   ├── chat.py
@@ -348,7 +348,7 @@ Keep the additional new-files folder separate until the second ingestion command
 ### 6.2 Initial Ingestion
 
 ```powershell
-python -u -m lab03.ingest start --folder input/lab03_initial --include-existing
+python -u -m hierarchical_retrieval.ingest start --folder input/lab03_initial --include-existing
 ```
 
 Observed result:
@@ -361,7 +361,7 @@ Observed result:
 The separate ingestion-agent CLI accepts a folder parameter.
 
 ```powershell
-python -u -m lab03.ingest start --folder input/lab03_new
+python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new
 ```
 
 Observed result:
@@ -376,7 +376,7 @@ Observed result:
 Repeat the same ingestion command:
 
 ```powershell
-python -u -m lab03.ingest start --folder input/lab03_new
+python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new
 ```
 
 Observed result:
@@ -388,7 +388,7 @@ Observed result:
 ### 6.5 Corpus Audit
 
 ```powershell
-python -u -m lab03.audit
+python -u -m hierarchical_retrieval.audit
 ```
 
 Recorded final result:
@@ -420,7 +420,7 @@ Elasticsearch mappings are strict.
 - Source positions use integer fields.
 - Embeddings use indexed dense vectors with cosine similarity.
 
-See `lab03/schema.py` for the executable Elasticsearch mappings.
+See `hierarchical_retrieval/schema.py` for the executable Elasticsearch mappings.
 
 ### 7.2 Navigation Tools
 
@@ -481,13 +481,13 @@ The ingestion agent supports persistent task recovery.
 To inspect a saved task:
 
 ```powershell
-python -m lab03.ingest status TASK_ID
+python -m hierarchical_retrieval.ingest status TASK_ID
 ```
 
 To resume after stopping the previous worker:
 
 ```powershell
-python -u -m lab03.ingest resume TASK_ID --worker-stopped
+python -u -m hierarchical_retrieval.ingest resume TASK_ID --worker-stopped
 ```
 
 Explicit resource-limit increases are supported through:
@@ -512,19 +512,19 @@ Use a fresh copy with the five new input files still present.
 Start ingestion with a small token budget:
 
 ```powershell
-python -u -m lab03.ingest start --folder input/lab03_new --tokens 12000
+python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new --tokens 12000
 ```
 
 Inspect the saved task:
 
 ```powershell
-python -m lab03.ingest status TASK_ID
+python -m hierarchical_retrieval.ingest status TASK_ID
 ```
 
 Resume the same task with an explicitly increased token budget:
 
 ```powershell
-python -u -m lab03.ingest resume TASK_ID --worker-stopped --tokens 100000
+python -u -m hierarchical_retrieval.ingest resume TASK_ID --worker-stopped --tokens 100000
 ```
 
 Observed results:
@@ -550,7 +550,7 @@ Do not delete the main indices or runtime checkpoints.
 Start the conversational main agent:
 
 ```powershell
-python -u -m lab03.chat start --tokens 300000
+python -u -m hierarchical_retrieval.chat start --tokens 300000
 ```
 
 Enter each of the following prompts separately.
@@ -626,7 +626,7 @@ Expected behavior:
 Exit the CLI and resume the same conversation:
 
 ```powershell
-python -u -m lab03.chat resume TASK_ID --worker-stopped
+python -u -m hierarchical_retrieval.chat resume TASK_ID --worker-stopped
 ```
 
 The recorded recovery experiment preserved earlier conversation context and recalled the original `RETRIEVAL-05` evidence after restarting the process.
@@ -638,7 +638,7 @@ The exhaustive-search implementation verifies a complete finite scope without ex
 ### 10.1 Start a Partial Exhaustive Investigation
 
 ```powershell
-python -u -m lab03.chat start --tokens 100000
+python -u -m hierarchical_retrieval.chat start --tokens 100000
 ```
 
 Enter the following tested prompt as one line:
@@ -675,7 +675,7 @@ Record the printed task ID and scan ID, then type `exit`.
 ### 10.2 Resume the Exhaustive Investigation
 
 ```powershell
-python -u -m lab03.chat resume TASK_ID --worker-stopped --scan-id SCAN_ID --fragment-budget 12
+python -u -m hierarchical_retrieval.chat resume TASK_ID --worker-stopped --scan-id SCAN_ID --fragment-budget 12
 ```
 
 Expected final result:
@@ -832,7 +832,7 @@ The regression suite includes inherited Lab 01 and Lab 02 tests and additional L
 ### 12.3 Final Corpus Audit
 
 ```powershell
-python -u -m lab03.audit
+python -u -m hierarchical_retrieval.audit
 ```
 
 Recorded result:

@@ -80,7 +80,7 @@ class IsolatedEmbedder:
                        OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', TOKENIZERS_PARALLELISM='false')
             try:
                 with log.open('wb') as output:
-                    result = subprocess.run([sys.executable, '-u', '-m', 'lab03.embedding_worker',
+                    result = subprocess.run([sys.executable, '-u', '-m', 'hierarchical_retrieval.embedding_worker',
                                              str(request), str(response)], cwd=root, env=env,
                                             stdin=subprocess.DEVNULL, stdout=output, stderr=output,
                                             timeout=75, close_fds=True)

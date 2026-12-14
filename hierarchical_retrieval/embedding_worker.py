@@ -2,7 +2,7 @@
 import json
 import sys
 from pathlib import Path
-from lab03.embeddings import Embedder
+from hierarchical_retrieval.embeddings import Embedder
 
 if __name__ == '__main__':
     request, response = map(Path, sys.argv[1:])

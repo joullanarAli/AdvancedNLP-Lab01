@@ -186,8 +186,8 @@ if os.getenv("LAB03_ENABLE_INDEXING") == "1":
         """Index all source fragments of a catalog document and its agent-written summary."""
         global _embedder
         try:
-            from lab03.indexer import index_document
-            from lab03.embeddings import IsolatedEmbedder
+            from hierarchical_retrieval.indexer import index_document
+            from hierarchical_retrieval.embeddings import IsolatedEmbedder
             if _embedder is None:
                 _embedder = IsolatedEmbedder()
             return index_document(WORKSPACE, ES, _embedder, document_id, description, summary)
@@ -197,7 +197,7 @@ if os.getenv("LAB03_ENABLE_INDEXING") == "1":
     @mcp.tool()
     def embedding_probe() -> dict:
         """Test isolated inference without writing any corpus records."""
-        from lab03.embeddings import IsolatedEmbedder
+        from hierarchical_retrieval.embeddings import IsolatedEmbedder
         import math
         try:
             v = IsolatedEmbedder().encode(['Agent delegation and persistent checkpoints'])[0]
@@ -208,7 +208,7 @@ if os.getenv("LAB03_ENABLE_INDEXING") == "1":
 
 if os.getenv("LAB03_ENABLE_SEARCH") == "1":
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-    from lab03.retrieval import Retrieval
+    from hierarchical_retrieval.retrieval import Retrieval
     retrieval = Retrieval(WORKSPACE, ES)
 
     @mcp.tool()

@@ -1,4 +1,4 @@
-from lab03.exhaustive import Coverage, literal_phrase
+from hierarchical_retrieval.exhaustive import Coverage, literal_phrase
 
 def test_coverage_reopen(tmp_path):
     (tmp_path/'artifacts').mkdir()

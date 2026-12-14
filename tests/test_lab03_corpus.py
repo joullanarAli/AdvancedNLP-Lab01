@@ -1,8 +1,8 @@
 import hashlib
 from pathlib import Path
 import pytest
-from lab03.corpus import layout, source, document_record, manifest
-from lab03.schema import mapping
+from hierarchical_retrieval.corpus import layout, source, document_record, manifest
+from hierarchical_retrieval.schema import mapping
 
 def test_existing_catalog():
     root=Path(__file__).resolve().parents[1]/'workspace'

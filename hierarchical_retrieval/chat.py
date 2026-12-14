@@ -1,4 +1,4 @@
-"""Persistent CLI: python -m lab03.chat start / resume TASK_ID / status TASK_ID."""
+"""Persistent CLI: python -m hierarchical_retrieval.chat start / resume TASK_ID / status TASK_ID."""
 import argparse
 import asyncio
 import sys
