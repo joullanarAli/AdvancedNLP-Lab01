@@ -1,4 +1,4 @@
-﻿# Lab 03 â€” Hierarchical corpus retrieval and delegated research
+﻿# Lab 03 — Hierarchical corpus retrieval and delegated research
 
 Advanced NLP, ITMO University. Extends the Lab 01 organizer/catalog/MCP and Lab 02 durable LangGraph harness. See README_LAB02.md for inherited harness setup and constraints.
 
@@ -114,10 +114,10 @@ The listed runs reported zero failed model/tool calls. Both controlled recovery 
 
 The frozen demonstration manifest is `test_data/lab03_manifest.json`. Final L0/L1 document count is 50; L2 count is 210. The initial 45-document corpus had 195 fragments; adding the separate five-file folder brings the final corpus above both assignment minima.
 
-- NEW-RECOVERY-01: `data/recovery/new_recovery_01.md`, control identifier at lines 6â€“7, document `1f930e5c-32eb-4915-8875-ddaf44d9e0df`. The procedure is at lines 3â€“5.
+- NEW-RECOVERY-01: `data/recovery/new_recovery_01.md`, control identifier at lines 6–7, document `1f930e5c-32eb-4915-8875-ddaf44d9e0df`. The procedure is at lines 3–5.
 - RETRIEVAL-05: `data/retrieval/retrieval_05.md`, document `092b60a0-128b-4db5-be62-50215fdbcce9`, exact identifier fragment `:11-13`; semantic evidence `:5-7` contains "Combine lexical and semantic methods."
 - NONEXISTENT-CONTROL-999: no exact supporting source; no fabricated citation.
-- Exhaustive phrase: "Persist a cursor before resuming traversal." occurs on line 4 of each of the five recovery files. Every expected matching fragment spans lines 3â€“5.
+- Exhaustive phrase: "Persist a cursor before resuming traversal." occurs on line 4 of each of the five recovery files. Every expected matching fragment spans lines 3–5.
 
 | Recovery file (under data/recovery/) | Document ID | Expected fragment suffix |
 |---|---|---|
@@ -157,5 +157,6 @@ Elasticsearch mappings are strict; IDs and paths are keyword fields, searchable 
 
 ## Submission and reproducibility checklist
 
-Keep the final source, inherited Labs 1â€“2 code, prompts/skills, pinned requirements, corpus files, manifest, generator and expected controls, and the trace files listed above. The clean snapshot and generator reconstruct the separate input folders; do not copy duplicate inputs into the active organized corpus. Keep the original trace contents and exclude credentials, local .env, runtime databases, caches and Elasticsearch volumes. The trace filenames inherited from the earlier README should be checked against the actual repository before submission. No separate quality report is required.
+Keep the final source, inherited Labs 1–2 code, prompts/skills, pinned requirements, corpus files, manifest, generator and expected controls, and the trace files listed above. The clean snapshot and generator reconstruct the separate input folders; do not copy duplicate inputs into the active organized corpus. Keep the original trace contents and exclude credentials, local .env, runtime databases, caches and Elasticsearch volumes. The trace filenames inherited from the earlier README should be checked against the actual repository before submission. No separate quality report is required.
+
 
