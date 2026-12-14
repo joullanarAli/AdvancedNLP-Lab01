@@ -16,5 +16,11 @@ def ensure_indices(es):
     for level,name in INDICES.items():
         if not es.indices.exists(index=name):
             es.indices.create(index=name,mappings=mapping(level))
-        elif es.indices.get_mapping(index=name)[name]['mappings']['properties'] != mapping(level)['properties']:
-            raise ValueError(f'Incompatible existing index {name}; inspect mapping')
+        else:
+            actual = es.indices.get_mapping(index=name)[name]['mappings']
+            expected = mapping(level)
+            if actual.get('dynamic') != 'strict' or set(actual['properties']) != set(expected['properties']):
+                raise ValueError(f'Incompatible existing index {name}')
+            for field, spec in expected['properties'].items():
+                if any(actual['properties'][field].get(k) != v for k,v in spec.items()):
+                    raise ValueError(f'Incompatible mapping {name}.{field}')

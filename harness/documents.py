@@ -8,8 +8,9 @@ from harness.task import ProcessedRange, EvidenceRecord, TaskKind
 PAGE = re.compile(r'^=== PAGE (\d+) ===$')
 
 class Documents:
-    def __init__(self, store, task_id):
+    def __init__(self, store, task_id, identity_resolver=None):
         self.store, self.task_id = store, task_id
+        self.identity_resolver = identity_resolver
 
     def _scan(self, path):
         state = self.store.load_task(self.task_id)
@@ -18,6 +19,8 @@ class Documents:
         digest = hashlib.sha256(raw).hexdigest()
         lines = raw.decode('utf-8-sig').splitlines()
         doc_id = hashlib.sha256(path.replace('\\','/').encode()).hexdigest()
+        if self.identity_resolver:
+            doc_id = self.identity_resolver(path, digest) or doc_id
         return doc_id, digest, lines
 
     def read(self, path, start, end, *, pages=False):
@@ -36,6 +39,8 @@ class Documents:
             if any(p not in bounds for p in range(start,end+1)): raise ValueError('Unknown page')
             first = bounds[start]
             last = min((v-1 for v in bounds.values() if v > bounds[end]), default=len(lines))
+        if not lines and first == 1 and not pages:
+            return {"document_id":doc_id,"content_hash":digest,"path":path,"text":"","total_lines":0,"total_pages":0,"clamped":True}
         if first > len(lines): raise ValueError(f'Range outside document; total lines={len(lines)}')
         last = min(last, len(lines))
         text = '\n'.join(lines[first-1:last])
@@ -52,7 +57,7 @@ class Documents:
                 return next((p for p, pos in sorted(bounds.items(), key=lambda x:x[1], reverse=True) if pos <= line), None)
             p1, p2 = page_at(first), page_at(last)
             key = hashlib.sha256(json.dumps([doc_id,digest,first,last]).encode()).hexdigest()
-            if not any(e.evidence_id == key for e in state.progress.evidence):
+            if not any(e.evidence_id == key or (e.document_id == doc_id and e.content_hash == digest and e.start_line == first and e.end_line == last) for e in state.progress.evidence):
                 state.progress.evidence.append(EvidenceRecord(evidence_id=key,claim='Verbatim source passage (not an inferred conclusion)',quote=text,source_kind=TaskKind.LOCAL,source_ref=path,document_id=doc_id,content_hash=digest,start_line=first,end_line=last,start_page=p1 if p2 is not None else None,end_page=p2 if p1 is not None else None))
                 changed = True
         if changed:

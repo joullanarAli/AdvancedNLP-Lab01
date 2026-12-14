@@ -1,0 +1,15 @@
+TASK_ID: 19794cd0f374469fb2f11a1e66764f84
+USER: Which exact control identifier did we investigate earlier, and which original document contained it? Cite the original L2 fragment.
+{"event": "model_call", "estimate": 25544, "output_reserve": 4096, "working_limit": 32768, "usage": {"input_tokens": 6348, "output_tokens": 253, "total_tokens": 6601, "input_token_details": {}, "output_token_details": {}}, "finish_reason": "stop", "error": null}
+ANSWER: The exact control identifier investigated earlier was **`RETRIEVAL-05`**, found via the literal grep search at L2 (1 hit, total=1).
+
+It was contained in the original document **`data/retrieval/retrieval_05.md`** (document_id `092b60a0-128b-4db5-be62-50215fdbcce9`, title "Retrieval 05").
+
+Cited L2 fragment `092b60a0-128b-4db5-be62-50215fdbcce9:11-13`, lines 11–13:
+> "## Control identifier
+> Control code: RETRIEVAL-05."
+
+(For reference, a related but distinct control identifier `NEW-RECOVERY-05` was verified in `data/recovery/new_recovery_05.md`, fragment `69d99072-0f75-428b-ab76-dac992f97f4f:6-7`, lines 6–7.)
+HOOKS: [{'before': 23476, 'after': 23476, 'compacted': False}]
+USAGE: {"input_tokens":101656,"output_tokens":4247,"reserved_tokens":0,"estimated_tokens":0,"model_calls":24,"failed_model_calls":0,"compaction_calls":0,"compactions":4,"steps":24,"tool_calls":29,"failed_tool_calls":0,"search_requests":0,"http_requests":0,"redirects":0,"retries":0,"cache_hits":0,"downloaded_bytes":0,"elapsed_seconds":209.7159999999858}
+STATUS: paused

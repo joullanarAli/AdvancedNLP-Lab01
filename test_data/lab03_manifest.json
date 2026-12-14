@@ -1,0 +1,302 @@
+[
+  {
+    "document_id": "05924415-c55a-43a1-a3df-266759d210f9",
+    "path": "data/misc/scratch.md",
+    "title": "Scratch",
+    "content_hash": "7a6b756ed7d08444ea1a7a4654d7b9953f2d6ac51f119c7cc326542df5b07882"
+  },
+  {
+    "document_id": "07b35041-5216-413f-b4cc-e45373948293",
+    "path": "data/recovery/new_recovery_03.md",
+    "title": "New Recovery 03",
+    "content_hash": "516661e1e8c3031de31afc4107b7428f38be1cb9c827ecd23dc75a8e057f9974"
+  },
+  {
+    "document_id": "092b60a0-128b-4db5-be62-50215fdbcce9",
+    "path": "data/retrieval/retrieval_05.md",
+    "title": "Retrieval 05",
+    "content_hash": "2bf373a5d47d68d7d9e03c10f548739ece7d3b821ffe57720cb13f153a03ec0c"
+  },
+  {
+    "document_id": "10d2744c-8cc5-4f14-9168-32908335682e",
+    "path": "data/recovery/new_recovery_02.md",
+    "title": "New Recovery 02",
+    "content_hash": "bdf57d3aa019f11b8c126aa79c22790915609108f22c1133fe4d79255547b8b6"
+  },
+  {
+    "document_id": "11bf8072-e852-4198-9a11-86415744919d",
+    "path": "data/retrieval/retrieval_08.md",
+    "title": "Retrieval 08",
+    "content_hash": "639219b434e3158414377095e7466126f7b16b3a33f22b8b4da7860968926b12"
+  },
+  {
+    "document_id": "13dc0e47-0975-4925-af1c-cacc4eaa6190",
+    "path": "data/storage/storage_05.md",
+    "title": "Storage 05",
+    "content_hash": "744470ec9456173f4c4d06150863012c7f07aa9c09cac8777503ccd40b49dfd9"
+  },
+  {
+    "document_id": "1af3ea31-233f-4d1a-86dd-5c0c77e0be22",
+    "path": "data/retrieval/retrieval_04.md",
+    "title": "Retrieval 04",
+    "content_hash": "8e150c99da69084ae0c0c8efc30c060fbce5bc32181ac938820a19021fbd44ac"
+  },
+  {
+    "document_id": "1f930e5c-32eb-4915-8875-ddaf44d9e0df",
+    "path": "data/recovery/new_recovery_01.md",
+    "title": "New Recovery 01",
+    "content_hash": "b4fd3e3b1a814e6de18dcb454734c40e792ccbcb928a494b4241b0e1e598ae92"
+  },
+  {
+    "document_id": "2102c249-e21f-4e53-9a3b-e9835c427e99",
+    "path": "data/courses/neural_networks.md",
+    "title": "Neural Networks",
+    "content_hash": "863b01000a5180dba25a2ba48b1f4c1c3ed808138c8e1e1d8a5da79893f35726"
+  },
+  {
+    "document_id": "26de47c0-854f-4fd3-a76b-481bbc8005bd",
+    "path": "data/misc/ambiguous.txt",
+    "title": "Ambiguous",
+    "content_hash": "942cd79b18599a6b55df0102f97bf076edfaf8607eb136557948792987a179a9"
+  },
+  {
+    "document_id": "44aa67b1-283c-4bd3-8c91-b3ba2b11cf3f",
+    "path": "data/retrieval/retrieval_03.md",
+    "title": "Retrieval 03",
+    "content_hash": "6dd1de3fd6c149f66138e8a0a62910497aa41ba8845b46f0a7d544250c8df39a"
+  },
+  {
+    "document_id": "465bb082-b35b-4420-9a9c-44c2ddb22669",
+    "path": "data/agents/agents_07.md",
+    "title": "Agents 07",
+    "content_hash": "e2c2419c223ad8a7d0ca1198d9355345ae7ce41f3aa0158dd4ec5c0ba83f2b11"
+  },
+  {
+    "document_id": "4f165974-97fd-4aae-b71e-33e02763a0bc",
+    "path": "data/recovery/new_recovery_04.md",
+    "title": "New Recovery 04",
+    "content_hash": "84138254fe692b3a818fba1aa79c6a92f6c887eb29b191661334fd19baf8a94c"
+  },
+  {
+    "document_id": "58714291-406b-450f-99e9-476bc69daf53",
+    "path": "data/instructions/tool_contracts.txt",
+    "title": "Tool Contracts",
+    "content_hash": "f75377bd727aad6c440310864041438d8787bb3535f8eca0138d99a90eaf65a8"
+  },
+  {
+    "document_id": "59ddd551-45f8-41e9-b7ca-c4aa1424f5f3",
+    "path": "data/agents/agents_08.md",
+    "title": "Agents 08",
+    "content_hash": "55d5f321bb7e5cce2ff78bb071697014a41d7181cf49e707f9cea87b1a64fe45"
+  },
+  {
+    "document_id": "5a95f377-193b-4889-9926-ab9b9b855e6c",
+    "path": "data/concurrency/storage_08.md",
+    "title": "Storage 08",
+    "content_hash": "7e6d21c8d0787758c32897af6696e846f14e52827be1d6d4ecda78e2ed45d1ed"
+  },
+  {
+    "document_id": "6297a305-48f5-40b3-85e3-180683ca317f",
+    "path": "data/storage/storage_07.md",
+    "title": "Storage 07",
+    "content_hash": "9f2e0ea1075f3f753c12c17d359bde729aa9bc5a42b49ecee327984e5584afe5"
+  },
+  {
+    "document_id": "69d99072-0f75-428b-ab76-dac992f97f4f",
+    "path": "data/recovery/new_recovery_05.md",
+    "title": "New Recovery 05",
+    "content_hash": "da65fdb84396c916872c8b5f3da12220c3bfb3bf911a0512c100cd8ee560064c"
+  },
+  {
+    "document_id": "6f119605-d3a7-4dae-a8ba-174d19b4655a",
+    "path": "data/agents/agents_05.md",
+    "title": "Agents 05",
+    "content_hash": "4676846140e98b99751624f5aae3f8c1f88b1738996d77affc8d16aa6e5f35c2"
+  },
+  {
+    "document_id": "8201969e-d64d-4d0f-828f-4232475494d9",
+    "path": "data/courses/mislabeled_search.md",
+    "title": "Mislabeled Search",
+    "content_hash": "b894f4c9419e97d907b09230a30f0359ec3af8844a022303bebf53127f5c3d48"
+  },
+  {
+    "document_id": "8d50972e-d957-4d1a-844b-bfba1a8c5002",
+    "path": "data/storage/storage_02.md",
+    "title": "Storage 02",
+    "content_hash": "d6cba6a749c07633490050d2c3649d57acb60a54e141deb7bc2d9090de63e5de"
+  },
+  {
+    "document_id": "8e8775ce-767f-4a55-a31a-4aea6c10a770",
+    "path": "data/misc/search_notes.md",
+    "title": "Search Notes",
+    "content_hash": "9f4b98bd7ec42317f6d7efefe0cf2b66266e4a552c983e35b5d7c5ca252c9aca"
+  },
+  {
+    "document_id": "8f496d58-1002-4ca0-a381-a31771fb9b1a",
+    "path": "data/write-ahead-logging/storage_01.md",
+    "title": "Storage 01",
+    "content_hash": "cfe3d54c1cf39b16a388e9fa6d068f2a39bf17f555b6f08a565c1e43dd69d021"
+  },
+  {
+    "document_id": "90922640-12b8-4eb0-ab60-8985adb8c26a",
+    "path": "data/courses/archived.md",
+    "title": "Archived",
+    "content_hash": "00d70762355b6f611a238b2754ee0df0646ca94802c41d666f0e531e95850e89"
+  },
+  {
+    "document_id": "92469e02-6c37-42e7-97e7-f7410dbfd951",
+    "path": "data/navigation/retrieval_09.md",
+    "title": "Retrieval 09",
+    "content_hash": "45559127dd3e9405de614d2543e025c6a6e26113bf60fb603e3781e8ba421027"
+  },
+  {
+    "document_id": "92cba26b-e474-47b2-93c8-d368e76dac18",
+    "path": "data/projects/project_beta.txt",
+    "title": "Project Beta",
+    "content_hash": "2d6b4bf35b4ca344cb0907f0d25996ad3ff2f2d87531ed168fc53d627b833f30"
+  },
+  {
+    "document_id": "930d474a-6b34-4272-8ae0-c2765515336e",
+    "path": "data/misc/empty.txt",
+    "title": "Empty",
+    "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "document_id": "98b5a7e7-ae45-4c79-b1f4-b2c54e6c2c2c",
+    "path": "data/agents/agents_04.md",
+    "title": "Agents 04",
+    "content_hash": "6ecf37028acd2c6062659d8b78fcba9c6005c72d4424546c2554cf6ccdbd7dc9"
+  },
+  {
+    "document_id": "9fb39871-9f3a-4fb7-96d0-ec423d0527c5",
+    "path": "data/agents/agents_01.md",
+    "title": "Agents 01",
+    "content_hash": "23e3dd685e9adba4f9dcbde681850e9bece10e78a976adbf35330ab84c94f189"
+  },
+  {
+    "document_id": "a1081b3b-95c0-45b2-91cf-0c34ee7196e0",
+    "path": "data/retrieval/retrieval_06.md",
+    "title": "Retrieval 06",
+    "content_hash": "371e2298284d21d25e0570faf7dd6fffc2c5c6919e2ad71734c3488771772904"
+  },
+  {
+    "document_id": "a47bc38d-7cdc-466a-876f-0b97025062d5",
+    "path": "data/storage/storage_06.md",
+    "title": "Storage 06",
+    "content_hash": "6a7557a98ff80936c0152ddefcd0d4f49f20c0ffb3f8ccf07407cb69d575c301"
+  },
+  {
+    "document_id": "a66d0a5b-c0c2-41a1-8df2-64d5513c9e3b",
+    "path": "data/courses/weekly.md",
+    "title": "Weekly",
+    "content_hash": "b4bef78d0cd4afd8c695e5ff7e8f4c98b3e7487f1f60c8e5868d649e8471b0c4"
+  },
+  {
+    "document_id": "a679c222-4388-48f0-8e0c-42c39b1a0f44",
+    "path": "data/courses/long_lecture.md",
+    "title": "Long Lecture",
+    "content_hash": "89e13e3846c339cb970b6dc5cfc5bcb439edaa851f51773a1adc485b4b51d99a"
+  },
+  {
+    "document_id": "aa79fa88-4a09-4660-a1d3-3e64579f0568",
+    "path": "data/storage/storage_09.md",
+    "title": "Storage 09",
+    "content_hash": "d6bbf9a24d3ab0994049b38a69ff1ad2f4b43b9555a07bd09108d1f903ccdd50"
+  },
+  {
+    "document_id": "ac9b39dc-ecee-4641-a37f-83fd4f507175",
+    "path": "data/storage/checkpointing/storage_04.md",
+    "title": "Storage 04",
+    "content_hash": "abd7574bebf227fc28a6cf6deb429f968b741371f754b088128a3be6cd0535e4"
+  },
+  {
+    "document_id": "b284015e-1419-4a4c-b634-67d2d4577c37",
+    "path": "data/agents/agents_06.md",
+    "title": "Agents 06",
+    "content_hash": "4286517cbc904d0cb7968cbbeefeb5d8d7e080102082ed14905263faf757167e"
+  },
+  {
+    "document_id": "b70d9933-7834-4256-9bdc-5045ee6c09e8",
+    "path": "data/retrieval/retrieval_07.md",
+    "title": "Retrieval 07",
+    "content_hash": "1e859309f73247fc125b34f36dd4afc0c5473f4a5880c6ffa66a860d040a2186"
+  },
+  {
+    "document_id": "b9699c6a-8fc4-4dcb-9546-ea98d8ffb129",
+    "path": "data/storage/storage_03.md",
+    "title": "Storage 03",
+    "content_hash": "47b433c2cd7731549fa50f5454cf161bd6b9b90bd62bdc6aad73a38b9a5689f6"
+  },
+  {
+    "document_id": "bcacb08c-6909-4f80-b8ea-2535619483c7",
+    "path": "data/projects/recommendation_project.txt",
+    "title": "Recommendation Project",
+    "content_hash": "952f9a60a63f45d2bc32449bc5f6f5082e2b48ca4d301a604e0989e37fca37c6"
+  },
+  {
+    "document_id": "c3b487fb-38ea-4ba1-9e9a-bdd7ed9e35eb",
+    "path": "data/agents/agents_02.md",
+    "title": "Agents 02",
+    "content_hash": "b56f7cbde4c0dd5631b0d2572e9038c457e44587d0d21210bb20a7296d24be1d"
+  },
+  {
+    "document_id": "c7ebdc42-3a52-4a44-bbc9-8b6bc1728acb",
+    "path": "data/agents/agents_03.md",
+    "title": "Agents 03",
+    "content_hash": "38294056c9af79ba037bb0381914925c6c6359bc3a876d112eb61ca524a510e3"
+  },
+  {
+    "document_id": "c7f9dc66-9d56-4d7c-9a9f-035ddd679281",
+    "path": "data/retrieval/retrieval_01.md",
+    "title": "Retrieval 01",
+    "content_hash": "4e7a3528461aad017edf2f3dc92730e8f33473f5f3585e69ea30bb2ca86cfcf2"
+  },
+  {
+    "document_id": "d2289e98-54fd-4251-8b37-d695b909c532",
+    "path": "data/projects/project_alpha.md",
+    "title": "Project Alpha",
+    "content_hash": "6f71e74bbc2dfffd4049a06835383bdeda217b9ad5faf79e95e843de3a472103"
+  },
+  {
+    "document_id": "d41c6f87-de3b-4abb-8520-b354ab4b042f",
+    "path": "data/courses/weekly_v2.md",
+    "title": "Weekly V2",
+    "content_hash": "53b4eef60408be654ab4bae4325f1a1ab6bf8488665fe112ca69ed2866e90911"
+  },
+  {
+    "document_id": "d726eb36-c02c-40af-b69b-15d3dcb6a818",
+    "path": "data/projects/meeting_2026_11.md",
+    "title": "Meeting 2026 11",
+    "content_hash": "c7ddfe4280954d87b544c1862bdae1053c112c88433eb356a0715bd4f9a8375c"
+  },
+  {
+    "document_id": "da2e4c80-c5f1-4a27-b5e3-286dee483bce",
+    "path": "data/retrieval/retrieval_02.md",
+    "title": "Retrieval 02",
+    "content_hash": "85e51166991d6b6e11cdc5d5e31d81cc8ef0572016c273648ef0bdf9ab348c90"
+  },
+  {
+    "document_id": "ddb225dc-4e07-4d21-8db8-31c3f1c9b103",
+    "path": "data/courses/eval_metrics.md",
+    "title": "Eval Metrics",
+    "content_hash": "2fbd29d8c1b0440c4380ad5ad76a82f8b1b1424ef5f0a6d47a94f46a4b8b81b2"
+  },
+  {
+    "document_id": "e06dd254-79be-48b9-91ab-8cc6356111e9",
+    "path": "data/instructions/setup.md",
+    "title": "Setup",
+    "content_hash": "79ee1c025d1062f3e8fd81e3084d5fabfe6118a1a11f56a868dfea35a70e2c45"
+  },
+  {
+    "document_id": "e3b6e25f-d630-49a3-af85-bb871d5fba3b",
+    "path": "data/agents/agents_09.md",
+    "title": "Agents 09",
+    "content_hash": "97067ae6867c85363d1526e306008e5512f56139b970f6d47dc7307d71c2378c"
+  },
+  {
+    "document_id": "ee2ff61d-418c-4b8d-9e0e-0582c4f7bcfb",
+    "path": "data/courses/ir_lecture.txt",
+    "title": "Ir Lecture",
+    "content_hash": "f31f511f22cd6ecc575c77ad7ac7bf2f5019fcf5d7ba1b0d04f35aaea6aac510"
+  }
+]

@@ -51,6 +51,7 @@ class ExecutionGuardrails:
                 if not authorization['created']:
                     raise StateStoreError('Existing attempt must not be replayed')
                 start = time.monotonic()
+                accounted_before = self.store.load_task(self.task_id).usage.elapsed_seconds
                 error = None
                 try:
                     result = await asyncio.wait_for(callback(), timeout=timeout)
@@ -58,7 +59,8 @@ class ExecutionGuardrails:
                     error = exc
                 finally:
                     self.store.finish_action(self.task_id, attempt_key, error=None if error is None else type(error).__name__)
-                    self.store.record_elapsed(self.task_id, time.monotonic() - start)
+                    nested = self.store.load_task(self.task_id).usage.elapsed_seconds - accounted_before
+                    self.store.record_elapsed(self.task_id, max(0.0, time.monotonic() - start - nested))
                 if error is None:
                     return result
                 if isinstance(error, asyncio.CancelledError):

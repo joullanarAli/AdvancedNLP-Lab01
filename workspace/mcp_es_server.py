@@ -177,6 +177,112 @@ def count_excerpts(document_id: str = "") -> dict:
         return {"ok": False, "error": f"count failed: {e}"}
 
 
+if os.getenv("LAB03_ENABLE_INDEXING") == "1":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    _embedder = None
+
+    @mcp.tool()
+    def index_hierarchy(document_id: str, description: str, summary: str) -> dict:
+        """Index all source fragments of a catalog document and its agent-written summary."""
+        global _embedder
+        try:
+            from lab03.indexer import index_document
+            from lab03.embeddings import IsolatedEmbedder
+            if _embedder is None:
+                _embedder = IsolatedEmbedder()
+            return index_document(WORKSPACE, ES, _embedder, document_id, description, summary)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def embedding_probe() -> dict:
+        """Test isolated inference without writing any corpus records."""
+        from lab03.embeddings import IsolatedEmbedder
+        import math
+        try:
+            v = IsolatedEmbedder().encode(['Agent delegation and persistent checkpoints'])[0]
+            return {'ok': len(v) == 384 and all(math.isfinite(x) for x in v) and abs(sum(x*x for x in v)-1) < 0.001, 'dimensions': len(v)}
+        except Exception as exc:
+            return {'ok': False, 'error': str(exc)}
+
+
+if os.getenv("LAB03_ENABLE_SEARCH") == "1":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    from lab03.retrieval import Retrieval
+    retrieval = Retrieval(WORKSPACE, ES)
+
+    @mcp.tool()
+    def corpus_list(folder: str = "", offset: int = 0, size: int = 5) -> dict:
+        """List L0 documents and folder paths; follow next_offset until null."""
+        try:
+            return retrieval.l0(folder, offset, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def document_structure(document_id: str, offset: int = 0, size: int = 5) -> dict:
+        """Read L1 metadata and paginated section pointers."""
+        try:
+            return retrieval.l1(document_id, offset, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def list_fragments(document_id: str, section_id: str = "", offset: int = 0, size: int = 5) -> dict:
+        """Read all L2 parts of document or section by pages."""
+        try:
+            return retrieval.fragments(document_id, section_id, offset, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def read_fragment(fragment_id: str) -> dict:
+        """Read original L2 fragment and neighbor IDs."""
+        try:
+            return retrieval.fragment(fragment_id)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def read_source_range(document_id: str, start_line: int = 1, end_line: int = 12) -> dict:
+        """Read original source line range by document ID."""
+        try:
+            return retrieval.read_range(document_id, start_line, end_line)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def read_source_page(document_id: str, page_number: int, offset: int = 0, size: int = 5) -> dict:
+        """Read source page fragments with pagination."""
+        try:
+            return retrieval.read_range(document_id, offset+1, offset+size, page_number)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def search_fulltext(level: str, query: str, folder: str = "", document_id: str = "", offset: int = 0, size: int = 5) -> dict:
+        """Complete Elasticsearch full-text matches in stable order, L1 or L2."""
+        try:
+            return retrieval.fulltext(level, query, folder, document_id, offset, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def search_grep(level: str, query: str, folder: str = "", document_id: str = "", offset: int = 0, size: int = 5) -> dict:
+        """Case-sensitive literal substring search with matching lines; paginate all results."""
+        try:
+            return retrieval.grep(level, query, folder, document_id, offset, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool()
+    def search_vector(level: str, query: str, folder: str = "", document_id: str = "", size: int = 5) -> dict:
+        """Ranked semantic retrieval, L1 or L2; not for exhaustive traversal."""
+        try:
+            return retrieval.vector(level, query, folder, document_id, size)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
 if __name__ == "__main__":
     _ensure_index()
     mcp.run(transport="stdio")
