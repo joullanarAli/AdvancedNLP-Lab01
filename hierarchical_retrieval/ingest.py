@@ -5,7 +5,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from lab03.corpus import digest, source, layout
+from hierarchical_retrieval.corpus import digest, source, layout
 from harness.task import TaskSpec, TaskState, TaskLimits, TaskStatus
 from harness.state_store import StateStore, BudgetExceededError
 from harness.budget import BudgetManager

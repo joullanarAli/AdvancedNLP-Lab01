@@ -1,5 +1,5 @@
 import pytest
-from lab03.coverage_tools import result_page, check_page
+from hierarchical_retrieval.coverage_tools import result_page, check_page
 
 def test_all_pages():
     rows=list(range(7)); offset=0; seen=[]

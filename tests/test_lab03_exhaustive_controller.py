@@ -1,4 +1,4 @@
-from lab03.coverage_tools import literal_phrase, requested_searches, enumeration_progress
+from hierarchical_retrieval.coverage_tools import literal_phrase, requested_searches, enumeration_progress
 
 
 def test_exact_query():

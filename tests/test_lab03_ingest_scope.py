@@ -1,5 +1,5 @@
 import hashlib
-from lab03.ingest import Scope, scope_files
+from hierarchical_retrieval.ingest import Scope, scope_files
 import pytest
 
 def test_scope_and_moved_document(tmp_path):

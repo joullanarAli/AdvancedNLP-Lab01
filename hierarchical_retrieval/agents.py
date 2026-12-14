@@ -7,7 +7,7 @@ from langchain_core.tools import StructuredTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from harness.integrated import build
 from harness.task import EvidenceRecord, TaskKind
-from lab03.corpus import source, layout
+from hierarchical_retrieval.corpus import source, layout
 from .observations import observation_key
 
 NAMES = {'corpus_list','document_structure','list_fragments','read_fragment','read_source_range','read_source_page','search_fulltext','search_grep','search_vector'}
