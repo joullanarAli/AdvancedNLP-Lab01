@@ -2,8 +2,8 @@ import asyncio
 from pathlib import Path
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
-from lab04.ingestion import execute
-from lab04.lock import writer_lock
+from corpus_automation.ingestion import execute
+from corpus_automation.lock import writer_lock
 
 @activity.defn
 async def ingest_file(payload: dict) -> dict:

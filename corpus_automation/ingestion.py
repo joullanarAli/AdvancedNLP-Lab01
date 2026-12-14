@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from lab04.identity import ingestion_id
+from corpus_automation.identity import ingestion_id
 from hierarchical_retrieval.corpus import digest, source
 from hierarchical_retrieval.ingest import MARK, run
 from harness.task import TaskSpec, TaskState, TaskLimits, TaskStatus

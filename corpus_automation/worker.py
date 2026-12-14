@@ -2,9 +2,9 @@ import asyncio
 from dotenv import load_dotenv
 from temporalio.client import Client
 from temporalio.worker import Worker
-from lab04.config import Config
-from lab04.activities import ingest_file
-from lab04.workflows import IngestionWorkflow
+from corpus_automation.config import Config
+from corpus_automation.activities import ingest_file
+from corpus_automation.workflows import IngestionWorkflow
 
 async def main():
     load_dotenv()

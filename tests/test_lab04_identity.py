@@ -1,5 +1,5 @@
 import pytest
-from lab04.identity import ingestion_id
+from corpus_automation.identity import ingestion_id
 
 
 def test_identity_stable_and_distinct():
