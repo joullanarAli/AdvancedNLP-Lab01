@@ -1,176 +1,161 @@
-# Lab 02 — Durable agent harness
-This repository branch contains the implementation of Lab 02 for the Advanced NLP course at ITMO University.
+﻿# Lab 03 â€” Hierarchical corpus retrieval and delegated research
 
-The implementation builds upon Lab 01, extending the conversational file organizer with long-running document analysis, independent web research, automatic context compaction, resource budgets, execution guardrails and persistent task recovery.
+Advanced NLP, ITMO University. Extends the Lab 01 organizer/catalog/MCP and Lab 02 durable LangGraph harness. See README_LAB02.md for inherited harness setup and constraints.
 
-The original Lab 01 implementation is available in the corresponding repository branch.
-## Overview and architecture
+## Architecture
 
-Lab 02 extends the Lab 01 library ReAct agent with bounded context, durable research progress, selective document access, independent web discovery and code-level resource enforcement. The original CLI, catalog, skills and Elasticsearch MCP server remain available. The durable runner uses LangGraph `create_react_agent` (v2), a pre-model hook, a guarded model boundary and wrapped tools, rather than a custom ReAct loop.
-
-```mermaid
-flowchart TD
-    U[Task goal and desired result] --> R[Durable runner]
-    R --> A[Library ReAct agent]
-    A --> H[Context hook and model budget]
-    H --> L[ITMO model]
-    A --> T[Guarded tools]
-    T --> D[Selective documents and legacy MCP tools]
-    T --> W[Web discovery and fetch]
-    T --> O[Bounded outputs and artifacts]
-    H --> S[(SQLite task state)]
-    T --> S
-    A --> C[(SQLite graph checkpoints)]
-    O --> F[(Full artifacts)]
-    A --> V[Candidate report and human review]
-```
-
-| Module | Responsibility |
-|---|---|
-| `harness/task.py`, `state_store.py` | Validated task contract, lifecycle, durable state, events and operation keys |
-| `budget.py`, `guardrails.py` | Reservations, reconciliation, path checks, timeouts, retries and cancellation |
-| `integrated.py`, `compaction.py` | Library agent integration, context checks, automatic compaction and tool wrapping |
-| `artifacts.py`, `output_control.py`, `token_counter.py` | Full output storage, bounded previews and conservative estimates |
-| `documents.py`, `grounding.py` | Selective reads, search, source hashes, line/page provenance and exact control facts |
-| `web_research.py`, `web_text.py` | Discovery, persistent URL queue, bounded fetch, readable text and verified quotations |
-| `research_phase.py`, `completion.py`, `review.py` | Evidence-based synthesis, structural validation and explicit approval |
-| `run_task.py`, `task_cli.py` | Execution, status, resume and administrative lifecycle commands |
+- `lab03/ingest.py`: separate agentic ingestion CLI; bounded per-document organize/index stages; persistent task state. `lab03/indexer.py` validates deterministic IDs and writes L1/L2 to Elasticsearch.
+- `lab03/corpus.py`, `schema.py`, `retrieval.py`: L0 catalog, L1 document description/summary/section pointers, L2 complete original text fragments. IDs are stable catalog document IDs and `document_id:start-end`; SHA-256 source hashes and inclusive line/page positions are retained. L2 is partitioned at headings/pages and bounded by 12 lines/1200 characters where possible (a single long line can exceed the character target).
+- Elasticsearch indices `lab03_l1`, `lab03_l2`; L0 is `workspace/catalog.json`. Fulltext uses ES multi_match with stable document order, grep is case-sensitive literal substring per line, vector uses normalized 384-dimensional MiniLM embeddings (`sentence-transformers/all-MiniLM-L6-v2`, revision `c9745ed1d9f207416be6d2e6f8de32d1f16199bf`). Embedding runs in isolated CPU subprocesses. No external hierarchical retrieval framework.
+- `lab03/chat.py`, `agents.py`: main conversational graph, read-only MCP retrieval, exact L2 evidence verification. Main/deep have corpus_list, document_structure, list_fragments, read_fragment, read_source_range/page and fulltext/grep/vector on both levels.
+- `lab03/delegation.py`, `observations.py`: blocking deep child graph, separate thread/context, natural-language assignment, durable exact observations and verified L2 references. Parent can page omitted observations via deep_facts. The CLI renders the grounded result artifact from observed searches and verified source text; repeated no-progress rounds are bounded.
+- `lab03/exhaustive.py`, `coverage_tools.py`: blocking exhaustive child graphs, frozen finite scope, durable visited registry, sequential complete L2 traversal, per-invocation fragment budget, no vector or ranked candidate exclusion. The controller freezes the L0 scope, derives the complete fragment queue from document layout, enumerates explicitly requested non-ranked L2 grep/full-text pages and reads each original fragment through the shared guard. A fresh child graph receives one verified fragment and exposes only assess_fragment; the controller persists the assessment before advancing. Additional hits are accessible via exhaustive_results. Search results never restrict the traversal queue.
+- `prompts/lab03_*.txt`: role-specific instructions. Shared harness enforces budgets, context compaction, bounded outputs/artifacts, path checks, checkpoints and accounting. Runtime databases under artifacts/ are not submission files. Blocking delegation is intentional; nonblocking verification is not applicable.
 
 ## Setup and reproduction
 
-Use the installation instructions above, Python 3.12 and the pinned `requirements.txt`. For Lab 02 set `ELASTIC_INDEX=lab02_excerpts` in the local `.env`, keeping Lab 01 data separate. Configure `TAVILY_API_KEY` locally for the search provider, along with the ITMO credentials. Never commit credentials. The live MCP adapter regression expects the eight submitted excerpts in the configured Lab 02 index; static JSON snapshots alone do not initialize that index. Restore the Lab 01 fixtures and index using the earlier reproduction procedure or the submitted excerpt snapshot and matching catalog in a separate test environment.
-
-Run from the repository root. The three synthetic research documents are submitted under `workspace/data/lab02_research/`. To regenerate them in a separate working copy:
+Use Python 3.12, pinned requirements, Elasticsearch 8.17 and the ITMO OpenAI-compatible endpoint configured in local `.env` (never commit credentials). See inherited README for environment and Docker setup. Cache the pinned embedding model before offline operation. Run from repository root.
 
 ```powershell
-python scripts/generate_lab02_documents.py
+python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-The generator writes deterministic synthetic information-retrieval examples, not measured system performance. `retrieval_experiments.md` contains 520 explicitly marked pages (1,536,573 bytes); `evaluation_protocol.md` and `ranking_limitations.md` contain 143 and 155 bytes respectively. `manifest.json` records origins, sizes, page counts and SHA-256 hashes. `control_facts.json` contains the expected facts for evaluation; keep this answer key outside the agent-accessible workspace in future controlled evaluations. The recorded local agent accessed it after reading all five primary passages, which is a potential leakage limitation.
-
-### Exact recorded task requests
-
-**Local research:**
+For fresh ingestion use a separate clean workspace/repository copy and separate empty Elasticsearch indices/instance; do not regenerate input into the already organized active corpus. Restore the pre-ingestion Lab 03 branch snapshot (commit `144305e` contains initial fixtures; retain its inherited catalog and data), overlay final source code without replacing the initial catalog/data, and run `python scripts/generate_lab03_corpus.py` if fixtures are missing. The generator creates 27 initial and 5 new input fixtures without indexing. Existing 18 inherited documents are included by the first command. Keep new folder separate until the second command.
 
 ```powershell
-python -m harness.run_task start local "Study the three research documents in workspace/data/lab02_research. Find all five CONTROL facts in retrieval_experiments.md using search_document and selective read_range calls. Read the corresponding passages and their surrounding context. Analyze evaluation_protocol.md and ranking_limitations.md. Compare retrieval approaches, limitations and disputed claims. Produce a concise evidence-backed overview with exact source locations, all five verbatim CONTROL facts, document coverage and remaining uncertainties. Use persisted evidence when synthesizing the report. Avoid repeating searches and reads when sufficient evidence has already been collected. Never read the entire large document in one call." --result "Evidence-backed overview with five exact control facts, source references, limitations and coverage" --context 32768
+python -u -m lab03.ingest start --folder input/lab03_initial --include-existing
+python -u -m lab03.ingest start --folder input/lab03_new
+python -u -m lab03.ingest start --folder input/lab03_new
+python -u -m lab03.audit
+python -u test_lab03_retrieval_live.py
+python -m pytest tests/ -v --tb=short
 ```
 
-**Web research:**
+Ingestion recovery: stop the worker, inspect `python -m lab03.ingest status TASK_ID`, then `python -u -m lab03.ingest resume TASK_ID --worker-stopped`. Explicit increases use `--tokens`, `--steps`, `--tools`, `--runtime`. Never resume a live worker. The controlled recovery experiment used a separate clean worktree and Elasticsearch instance on port 9201 (the main instance remained on 9200). Set WORKSPACE to the isolated workspace and ELASTIC_URL to http://localhost:9201 before running the following commands. Use a fresh copy with the five new input files still present:
 
 ```powershell
-python -m harness.run_task start web "Research state-storage approaches for LLM agents. Independently discover relevant public sources using multiple distinct search queries. Prioritize official documentation and research publications. Compare checkpointing, persistent task state, conversation history, external memory, artifact storage and recovery after interruption. Select and fetch at least five independent relevant public sources discovered through search, preferably from different projects or research groups. Save verified evidence immediately after inspecting each source. Use complete exact quotations from fetched content, not search snippets. Reject irrelevant and duplicate sources and record selection decisions. Once five independent verified sources are collected, stop researching and synthesize the final report. Report source URLs, trade-offs, limitations, coverage and remaining uncertainties. Stay within all configured resource budgets." --result "Evidence-backed comparison of state-storage approaches for LLM agents with at least five independent verified public sources" --context 32768
+python -u -m lab03.ingest start --folder input/lab03_new --tokens 12000
+python -m lab03.ingest status TASK_ID
+python -u -m lab03.ingest resume TASK_ID --worker-stopped --tokens 100000
 ```
 
-The web request supplies a topic and desired result, not a list of URLs. The agent discovers sources itself. Live outputs, IDs and search results may differ across runs.
+The observed pause occurred after organizing the first document and before indexing it. Resume preserved its ID and stage, indexed all five documents and produced 5 L1 / 15 L2 records in the isolated instance. Restore the original environment after this experiment. Do not delete the main indices or runtime checkpoints.
 
-### Task lifecycle
+
+## Conversational scenarios
 
 ```powershell
-python -m harness.run_task status TASK_ID
-python -m harness.run_task resume TASK_ID --worker-stopped
-python -m harness.task_cli pause TASK_ID --worker-stopped
-python -m harness.task_cli cancel TASK_ID --worker-stopped
+python -u -m lab03.chat start --tokens 300000
 ```
 
-Replace `TASK_ID` with the printed ID. Stop the old worker before administrative changes or resume. The administrative resume command prepares state; `run_task resume` executes the agent. Cooperative cancellation preserves partial progress and pauses execution; explicit administrative cancellation sets cancelled status. No cross-process worker lease or exactly-once remote side-effect guarantee is provided.
+Enter each prompt separately:
 
-Candidate reports are saved before approval. Inspect the original sources and all claims, then run:
+1. What does NEW-RECOVERY-01 describe? Find the exact control identifier and cite the original L2 fragment with its document ID, fragment ID and line range.
+2. Which document contains that procedure, and what are the neighboring L2 fragments? Use the document we just investigated.
+3. Delegate a deep-search investigation with two subquestions. For the first subquestion, use the exact query "RETRIEVAL-05" with L2 grep and full-text search across the entire corpus and the data/retrieval folder. For the second subquestion, use the exact query "combining lexical and semantic search" with L2 vector search across the same two scopes. Preserve both query strings verbatim in the delegated assignment. Verify representative original L2 fragments, compare the observed results, and finish the investigation once both subquestions have been answered.
+4. Find the exact identifier NONEXISTENT-CONTROL-999. If there is no supporting original evidence, explicitly report that it was not found. Do not invent a citation.
+
+Exit and resume a conversation with `python -u -m lab03.chat resume TASK_ID --worker-stopped`.
+
+## Exhaustive search and persistent recovery
 
 ```powershell
-python -m harness.review TASK_ID --report traces/reviewed_report.md
-python -m harness.review TASK_ID --report traces/reviewed_report.md --approve --reason "Human reviewed evidence and claims"
+python -u -m lab03.chat start --tokens 100000
 ```
 
-The approval transaction preserves the original candidate and records a separate approved report. Structural checks are not semantic entailment checks.
+Enter the following tested prompt as one line:
 
-## Model, context and resource limits
+> Call delegate_exhaustive with folder="data/recovery", fragment_budget=3, and the following assignment verbatim. Do not summarize, shorten, or rewrite the assignment. Assignment: Enumerate all pages of non-ranked L2 grep and L2 full-text search results for the exact query "Persist a cursor before resuming traversal." Use a search page size of 2. Then examine every L2 fragment in data/recovery without excluding any document or fragment based on search results. Report all verified matching evidence with document IDs, fragment IDs, inclusive line ranges, coverage, remaining fragments, and the next traversal cursor. Do not automatically resume.
 
-The ITMO `/models` response advertises 262,144 input tokens and 262,144 output tokens separately for `qwen3.8-27b` (see [metadata](traces/final_model_metadata.txt)). The actual combined context window is not independently established. The harness deliberately uses a much smaller working context. UTF-8 byte-based estimates include message overhead and fixed prompt/tool-schema allowances; they are conservative proxies, not exact Qwen tokenizer measurements.
-
-| Limit | Final runs |
-|---|---:|
-| Working context | 32,768 |
-| Output reservation / safety margin | 4,096 / 1,024 |
-| Maximum estimated working input | 27,648 |
-| Cumulative task tokens | 250,000 |
-| Steps / tool calls | 100 / 300 |
-| Search requests / HTTP requests | 20 / 60 |
-| Per-tool / aggregate step output estimates | 1,500 / 4,000 |
-| LLM / tool / HTTP timeout (seconds) | 60 / 30 / 20 |
-| Runtime budget (seconds) | 1,800 |
-| Retries / initial backoff (seconds) | 2 / 1 |
-| Redirect limit / response bytes | 5 / 2,000,000 |
-
-The hook compacts completed message segments while preserving tool-call/result pairing, task goal, constraints, evidence and coverage. Discarded segments are archived; full graph history remains in checkpoints. The model boundary rechecks the estimated input before inference, reserves tokens and reconciles actual provider usage (or conservative estimates if unavailable). Compaction is deterministic and requires no additional model call. Full tool outputs are stored before bounded excerpts and artifact references are returned to the model. The context limit is distinct from the cumulative task budget.
-
-Guardrails reject absolute, traversal and symlink-escape paths; legacy tools use workspace-relative paths while durable research tools use repository-relative paths. Timeouts, retry limits, action counters and budget checks operate in code rather than relying solely on instructions. Search-provider requests and direct HTTP requests are counted separately; retries and redirects consume HTTP allowances. Provider-internal traffic is not observable. The response byte cap is per response, and downloaded bytes count successfully stored bodies rather than failed or partial transfers.
-
-## Durable state and research coverage
-
-Runtime state lives under `artifacts/` (ignored by Git): `tasks.sqlite3` stores task specifications, progress, counters, events and operation records; `graph.sqlite3` stores LangGraph checkpoints keyed by thread ID. Full tool outputs, readable web text, evidence snapshots, archived history and reports are stored as artifacts. Task state includes goal, desired result, constraints, limits, status/reason, plan, decisions, processed document ranges, search history, URL queue, evidence, errors, omissions and artifact references. Local evidence records include document identity, content hash and exact source ranges; web evidence includes URL and verified artifact quotation. Stable operation keys and artifact identities support deduplication. Recovery reconciles unfinished reservations and operations; it does not guarantee atomicity across external systems or arbitrary process termination.
-
-Selective document reads use inclusive 1-based line/page ranges; full-text search returns bounded matches. The 520-page file is not sent whole to the model. The expected control facts are at pages 1, 130, 260, 390 and 520 (lines 6, 2070, 4150, 6230 and 8310).
-
-Web research maintains discovered URLs, selection decisions, fetch status, original/final URL, hashes and artifact references. It deduplicates URLs and source identities, including arXiv variants and identical content hashes. Search snippets are not sufficient evidence. Different documentation pages from one publisher may count separately. The research stops when sufficient verified evidence is collected, rather than claiming exhaustive coverage of the web. The fixed discovery fixture in `tests/test_web_research.py` exercises 55 unique URLs and duplicate discovery, alongside redirect, unavailable, oversized and low-budget cases.
-
-## Final real-model results
-
-| Metric | Unharnessed baseline | Local harness | Web harness |
-|---|---:|---:|---:|
-| Final status | Incomplete | Completed after review | Completed after review |
-| Input tokens | 6,481 | 70,473 | 175,547 |
-| Output tokens | 523 | 2,126 | 5,918 |
-| Total tokens | 7,004 | 72,599 | 181,465 |
-| Model calls | 3 | 15 | 47 |
-| Tool calls | 8 | 21 | 55 |
-| Automatic compactions | 0 | 4 | 11 |
-| Peak actual model input | 4,393 | 6,675 | 4,988 |
-| Accounted execution seconds | 5.297 | 24.583 | 174.764 |
-| Persisted evidence records | N/A | 11 | 5 |
-| Exact CONTROL facts in candidate report | 0/5 (no report) | 5/5 | N/A |
-
-The local and web final runs used one initial request each, with no restart or budget increase. The web run made 10 search requests, 9 direct HTTP requests, 1 redirect and 2 retries; it retained five verified evidence records from distinct sources. Three tool failures were visible and handled. Both runs generated candidate reports autonomously; assistant-assisted corrections were then reviewed and explicitly approved by the user. Original and reviewed reports are both submitted. The approved text must not be attributed entirely to the autonomous agent.
-
-### Baseline interpretation
+Record the printed task and scan IDs, type `exit`, and run:
 
 ```powershell
-python -m scripts.run_baseline
+python -u -m lab03.chat resume TASK_ID --worker-stopped --scan-id SCAN_ID --fragment-budget 12
 ```
 
-The baseline uses the same local goal, documents, model and conservative working-context stop, with three selective tools but without artifact offloading, MCP, durable evidence, compaction or evidence-only synthesis. It retrieved the five facts but stopped before producing a report when the next estimated input reached 32,040, exceeding the permitted 27,648. This was a configured safety stop, not an observed physical model-context failure. Its lower token count and time reflect early termination, not a successful efficiency advantage. This single-run comparison evaluates the combined harness, not an isolated compaction ablation or unchanged Lab 01 agent. The fact score measures exact report facts, not full semantic accuracy.
+Expected: both searches enumerate offsets 0, 2, 4 (2+2+1 results); partial coverage 1/5 documents, 3/15 fragments, one match; resume at cursor 3 and finish at cursor 15 with 5/5 documents and five matches. No repeated search pages or completed fragment assessments. Administrative recovery restores the scan independently of the pending parent graph. Parent conversation status paused is distinct from scan completion.
 
-## Verification and submission evidence
+## Recorded verification results
 
-Run with Elasticsearch available and the Lab 02 index initialized:
+Trace paths below are relative to `traces/`. Earlier ingestion and conversational traces predate the final exhaustive-only correction; the final exhaustive pair uses unchanged corrected code. These are functional experiments, not retrieval-quality benchmarks.
 
-```powershell
-python -m pytest tests/ -v -s
-```
+| Scenario | Observed result | Trace filename |
+|---|---|---|
+| Initial ingestion | 45 documents, 195 L2 fragments | `lab03_initial_ingestion.txt` |
+| Additional folder | 5 documents, 15 fragments | `lab03_new_folder_ingestion.txt` |
+| Repeat unchanged | Zero new records | `lab03_idempotency.txt` |
+| Controlled ingestion pause | First document organized; token budget pause | `lab03_controlled_ingestion_start.txt` |
+| Controlled ingestion resume | All five documents indexed; same task and first document ID | `lab03_controlled_ingestion_resume.txt` |
+| Navigation and six retrieval combinations | Live checks passed | `lab03_retrieval_verification.txt` |
+| Simple answer, follow-up, deep delegation, absent identifier | Verified original evidence and both deep subquestions | `lab03_chat_20261214_212854_572129.txt` |
+| Conversation restart | Original RETRIEVAL-05 evidence recalled | `lab03_chat_20261214_194739_872448.txt` |
+| Final partial exhaustive | Six search pages, 3/15 fragments, one match | `lab03_chat_20261214_214027_744512.txt` |
+| Final resumed exhaustive | 15/15 fragments, five matches | `lab03_chat_20261214_214206_952600.txt` |
+| Final corpus audit | 50 documents, 210 fragments | `lab03_final_audit.txt` |
+| Final regression | 250 passed in 49.54 seconds | `lab03_final_tests.txt` |
 
-Final regression: **237 passed in 34.65 seconds**, no failures or skips. The 64 guardrail and 67 recovery tests are overlapping subsets, not additional independent tests. MCP indexing, failure handling and path synchronization execute in separate subprocesses to isolate environment configuration and imported modules. Their internal checks passed 18/18, 5/5 and 17/17 respectively. The dependency warning about Pydantic lifespan annotations did not cause test failures.
+### Technical counters
 
-| Evidence | Files under `traces/` |
+| Experiment | Input tokens | Output tokens | Total tokens | LLM calls | Tool calls | Compactions | Accounted seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| New-folder ingestion | 15114 | 1708 | 16822 | 20 | 20 | 0 | 70.639 |
+| Idempotency | 7639 | 905 | 8544 | 10 | 10 | 0 | 18.312 |
+| Controlled ingestion pause | 2157 | 184 | 2341 | 3 | 3 | 0 | 2.126 |
+| Controlled ingestion resume (increment) | 13614 | 1572 | 15186 | 18 | 18 | 0 | 75.330 |
+| Controlled ingestion total | 15771 | 1756 | 17527 | 21 | 21 | 0 | 77.456 |
+| Final exhaustive partial (parent inclusive) | 5001 | 621 | 5622 | 4 | 13 | 0 | 21.390 |
+| Final exhaustive resume (increment) | 10112 | 1705 | 11817 | 12 | 24 | 0 | 33.344 |
+| Final exhaustive total | 15113 | 2326 | 17439 | 16 | 37 | 0 | 54.734 |
+
+The listed runs reported zero failed model/tool calls. Both controlled recovery pairs involve one process restart. The exhaustive pair preserves task ID `d08de8924f1c453eb61e228f8aadee11` and scan ID `de189190f3ce4bb1b0247d15a1f54ce9`. The controlled ingestion task ID is `343a66e8f05346ad89eff6a9a0c94da2`. Runtime is the harness-accounted elapsed time, not an independent benchmark.
+
+### Control sources and expected results
+
+The frozen demonstration manifest is `test_data/lab03_manifest.json`. Final L0/L1 document count is 50; L2 count is 210. The initial 45-document corpus had 195 fragments; adding the separate five-file folder brings the final corpus above both assignment minima.
+
+- NEW-RECOVERY-01: `data/recovery/new_recovery_01.md`, control identifier at lines 6â€“7, document `1f930e5c-32eb-4915-8875-ddaf44d9e0df`. The procedure is at lines 3â€“5.
+- RETRIEVAL-05: `data/retrieval/retrieval_05.md`, document `092b60a0-128b-4db5-be62-50215fdbcce9`, exact identifier fragment `:11-13`; semantic evidence `:5-7` contains "Combine lexical and semantic methods."
+- NONEXISTENT-CONTROL-999: no exact supporting source; no fabricated citation.
+- Exhaustive phrase: "Persist a cursor before resuming traversal." occurs on line 4 of each of the five recovery files. Every expected matching fragment spans lines 3â€“5.
+
+| Recovery file (under data/recovery/) | Document ID | Expected fragment suffix |
+|---|---|---|
+| new_recovery_01.md | 1f930e5c-32eb-4915-8875-ddaf44d9e0df | :3-5 |
+| new_recovery_02.md | 10d2744c-8cc5-4f14-9168-32908335682e | :3-5 |
+| new_recovery_03.md | 07b35041-5216-413f-b4cc-e45373948293 | :3-5 |
+| new_recovery_04.md | 4f165974-97fd-4aae-b71e-33e02763a0bc | :3-5 |
+| new_recovery_05.md | 69d99072-0f75-428b-ab76-dac992f97f4f | :3-5 |
+
+Full fragment IDs concatenate document ID and suffix. Both non-ranked searches returned all five matches over three pages; the independent traversal assessed all 15 fragments, including nonmatching headings and controls. Final remainder is zero and next cursor is null.
+
+## Storage and agent tool policy
+
+| Level | Storage and fields |
 |---|---|
-| Local real-model run | `final_local_submission_v2.txt`, `final_local_report.md`, `final_local_report_reviewed.md`, `final_local_evidence.json`, `final_local_approved_state.json` |
-| Web real-model run | `final_web_submission_v2.txt`, `final_web_report.md`, `final_web_report_reviewed.md`, `final_web_evidence.json`, `final_web_approved_state.json` |
-| Completion and review | `final_completion_validation.txt`, `final_review_tests.txt` |
-| Baseline | `final_baseline.txt`, `final_baseline_results.json` |
-| Guardrails | `final_guardrail_verification.txt` |
-| Recovery | `final_recovery_verification.txt` |
-| Model metadata | `final_model_metadata.txt` |
-| Full regression | `final_regression_tests.txt` |
-| Historical local recovery | `recovery/final_local_submission.txt`, `recovery/final_local_synthesis_resume.txt` |
+| L0 | Catalog: stable document ID, path, title, source hash, category and L1 pointer via document ID |
+| L1 | `lab03_l1`: document_id, path, folder, content_hash, title, description, summary, structure, sections, embedding |
+| L2 | `lab03_l2`: document_id, path, folder, content_hash, title, fragment_id, section_id, text, start_line, end_line, page, embedding |
 
-The guardrail trace verifies read/write/move denial for absolute, traversal and symlink paths, valid operations, untrusted document policy enforcement, cooperative cancellation, budgets, timeouts, retries, output limits and HTTP fixtures. The malicious-document test is deterministic code-level verification, not a live-model prompt-injection experiment. Cancellation retained one evidence record and one tool call with paused status.
+Elasticsearch mappings are strict; IDs and paths are keyword fields, searchable text uses text fields, positions use integers and embeddings are indexed dense vectors with cosine similarity. See `lab03/schema.py` for the executable mapping.
 
-The recovery trace demonstrates two independent Python processes with the same graph thread ID, restored history, control fact and user constraint. A separate state recovery test restores 1,500 consumed tokens, three steps, two queue entries, one evidence record and one operation record. Artifact replay, operation deduplication, range/evidence persistence and cache behavior are covered by regression tests. The historical local traces show continuation after a synthesis correction; they are development evidence, not an unchanged-version end-to-end restart experiment. The runtime databases and raw artifacts are excluded from Git; retain them locally. Submitted state/evidence exports and reproduction commands document the results but do not constitute a portable checkpoint database.
+| Agent | Tool policy |
+|---|---|
+| Ingestion | Bounded inspect and organize/index actions using inherited organizer/catalog/skills and MCP integration; stage-specific graph and deterministic validation |
+| Main | L0/L1/L2 navigation; all six search combinations; delegation, artifact access and result paging |
+| Deep | Separate child context, all six search combinations and navigation, durable observation ledger and bounded progress rounds |
+| Exhaustive | Controller-managed frozen L0/layout traversal, guarded original L2 reads and explicitly requested complete non-ranked search enumeration; assessment child receives one original fragment and only assess_fragment; no vector/top-k candidate selection |
 
-## Limitations and Lab 03 reuse
+## Limitations
 
-- Provider-advertised input/output limits do not establish the combined context window. Conservative estimates may stop a task well below actual model capacity.
-- The synthetic local fixture and single baseline run do not establish general retrieval quality or statistical performance. The accessible answer key introduces potential leakage, although all five source passages had already been read.
-- Human-assisted report corrections were needed for citation accuracy and claim grounding. Structural checks alone cannot prove semantic correctness.
-- Recovery tests establish component-level persistence; historical real-model recovery involved implementation changes. No claim is made of unchanged-version end-to-end crash recovery, concurrent worker safety or exactly-once external effects.
-- Web coverage is bounded and time-dependent. PDF binary content is not a general PDF text extraction pipeline; the final web run used a discovered HTML alternative. Download accounting excludes partial/failed bodies.
-- Lab 03 can reuse the task contract, SQLite state and graph checkpoint integration, budget/guardrail wrappers, selective document and web research tools, output artifacts, evidence validation and review lifecycle. A scheduler or multi-worker coordination layer is not implemented here.
+- Delegation is blocking, not nonblocking. Main-agent paraphrasing can omit requested search operations; the tested verbatim assignment avoids this in the recorded run, but arbitrary-prompt fidelity is not guaranteed.
+- The final exhaustive design deliberately moves navigation and enumeration into the controller. It does not expose interactive L0/L1 navigation tools directly to the assessment child. This is a departure from the literal exhaustive-agent tool-set wording; complete source traversal and requested L2 enumeration are demonstrated. Explicit quoted exact queries are handled deterministically; semantic judgments depend on the LLM. General arbitrary L1/semantic search enumeration by the exhaustive child is not demonstrated.
+- The registry counts matching fragments, not multiple occurrences within one fragment. The control corpus has one occurrence per matching fragment.
+- Deep investigations can terminate incomplete at bounded progress/usage limits. Grounded reports preserve observed results and verified source references; semantic conclusions still require review.
+- Controlled ingestion recovery demonstrates a pause between organization and indexing, not interruption during a remote write. Exactly-once remote effects, concurrent workers and arbitrary pending-parent checkpoint replay are not guaranteed. The controlled recovery used isolated document IDs distinct from the main manifest.
+- Earlier development experiments involved corrections. The final exhaustive pair and final regression/audit were run after the latest traversal correction; the earlier successful retrieval and ingestion traces are retained as evidence for their respective components.
+
+## Submission and reproducibility checklist
+
+Keep the final source, inherited Labs 1â€“2 code, prompts/skills, pinned requirements, corpus files, manifest, generator and expected controls, and the trace files listed above. The clean snapshot and generator reconstruct the separate input folders; do not copy duplicate inputs into the active organized corpus. Keep the original trace contents and exclude credentials, local .env, runtime databases, caches and Elasticsearch volumes. The trace filenames inherited from the earlier README should be checked against the actual repository before submission. No separate quality report is required.
+
