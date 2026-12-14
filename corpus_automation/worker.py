@@ -11,7 +11,7 @@ async def main():
     c = Config.from_env()
     client = await Client.connect(c.address, namespace=c.namespace)
     print('WORKER READY:', c.address, c.namespace, c.queue, flush=True)
-    await Worker(client,task_queue=c.queue,workflows=[IngestionWorkflow],activities=[ingest_file],max_concurrent_activities=1).run()
+    await Worker(client,task_queue=c.queue,workflows=[IngestionWorkflow,TopicWorkflow],activities=[ingest_file,analyze_topics,publish_topics],max_concurrent_activities=1).run()
 
 if __name__ == '__main__':
     asyncio.run(main())

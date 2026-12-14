@@ -39,6 +39,8 @@ def prepare(root, path, content_hash, tokens=100000):
 
 
 async def execute(path, content_hash, tokens=100000):
+    from corpus_automation.move_journal import reconcile
+    reconcile(Path.cwd().resolve(), path, content_hash)
     store, state = prepare(Path.cwd(), path, content_hash, tokens)
     tid = state.spec.task_id
     print('HARNESS_TASK:', tid, 'STATUS:', state.status.value, 'USAGE:', state.usage.model_dump_json(), flush=True)

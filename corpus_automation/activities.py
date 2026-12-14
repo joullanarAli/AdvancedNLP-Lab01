@@ -23,3 +23,24 @@ async def ingest_file(payload: dict) -> dict:
     finally:
         beat.cancel()
         await asyncio.gather(beat, return_exceptions=True)
+
+@activity.defn
+async def analyze_topics(payload: dict) -> str:
+    from corpus_automation.topics import analyze
+    info=activity.info()
+    print('TOPICS WORKFLOW:',info.workflow_id,'RUN:',info.workflow_run_id,'ATTEMPT:',info.attempt,flush=True)
+    async def beat():
+        while True:
+            activity.heartbeat('topic analysis'); await asyncio.sleep(5)
+    task=asyncio.create_task(beat())
+    try:
+        async with writer_lock(Path.cwd()/'artifacts'/'lab04-writer.lock'):
+            return await analyze(Path.cwd().resolve(),info.workflow_id+'-'+info.workflow_run_id,payload['period'],payload['tokens'])
+    finally:
+        task.cancel(); await asyncio.gather(task,return_exceptions=True)
+
+@activity.defn
+async def publish_topics(key: str) -> dict:
+    from corpus_automation.topics import publish
+    async with writer_lock(Path.cwd()/'artifacts'/'lab04-writer.lock'):
+        return publish(Path.cwd().resolve(),key)
