@@ -25,3 +25,12 @@ pytest-asyncio==1.2.0
 aiosqlite==0.21.0
 
 ddgs==9.16.1
+
+
+# Lab 03 — Semantic search and embeddings
+sentence-transformers==3.4.1
+transformers==4.57.6
+torch==2.15.0
+huggingface-hub==0.36.2
+tokenizers==0.22.2
+scikit-learn==1.10.0
