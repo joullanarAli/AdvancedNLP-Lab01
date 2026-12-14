@@ -3,6 +3,10 @@ This repository branch contains the implementation of Lab 02 for the Advanced NL
 
 The implementation builds upon Lab 01, extending the conversational file organizer with long-running document analysis, independent web research, automatic context compaction, resource budgets, execution guardrails and persistent task recovery.
 
+> This document describes the inherited Lab 02 implementation.
+> The original Lab 02 experimental traces and outputs are available
+> in the [Lab 02 branch](https://github.com/joullanarAli/AdvancedNLP-Lab01/tree/lab02/traces).
+
 The original Lab 01 implementation is available in the corresponding repository branch.
 ## Overview and architecture
 
