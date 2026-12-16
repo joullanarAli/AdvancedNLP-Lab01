@@ -1,4 +1,4 @@
-﻿# Lab 04 — Automated Corpus Ingestion and Scheduled Topic Analysis with Temporal
+# Lab 04 — Automated Corpus Ingestion and Scheduled Topic Analysis with Temporal
 
 ## 1. Overview
 
@@ -141,13 +141,12 @@ Lab 04 does not replace the existing agent architecture with a new independent R
 │   ├── lab04/
 │   │   ├── initial_arrivals/
 │   │   ├── corpus_growth/
-│   │   └── final_demo/
+│   │   ├── final_demo/
+│   │   └── final_ingestion/
 │   └── lab04_manifest.json
 ├── tests/
 ├── traces/
-│   ├── lab04_submission_trace.txt
-│   ├── lab04_publication_idempotency.txt
-│   └── lab04_duplicate_rejection.txt
+│   └── lab04_submission_trace.txt
 ├── requirements.txt
 ├── .env.example
 ├── README_LAB02.md
@@ -600,7 +599,7 @@ To capture native Python output reliably in PowerShell, use:
 
 ```powershell
 python -u -m corpus_automation.worker 2>&1 |
-    Tee-Object -FilePath traces/worker_demo.txt
+    Tee-Object -FilePath $env:TEMP/lab04_worker_demo.txt
 ```
 
 The same logging approach can be used for the detector.
@@ -679,6 +678,21 @@ test_data/lab04/
 | `final_demo/marine_bioacoustics.md` | Underwater acoustic monitoring |
 
 The marine bioacoustics document was introduced after the first scheduled report to demonstrate corpus growth and new-topic discovery.
+
+### Supplementary Ingestion Fixtures
+
+The supplementary verification uses three additional documents
+under `test_data/lab04/final_ingestion/`:
+
+| File | Topic | Verification control code |
+|---|---|---|
+| `graph_message_passing.md` | Graph neural networks | `LAB04-FINAL-GNN-01` |
+| `hnsw_graph_search.md` | Approximate nearest-neighbor search | `LAB04-FINAL-HNSW-02` |
+| `event_sourcing_recovery.md` | Event sourcing and durable recovery | `LAB04-FINAL-RECOVERY-03` |
+
+These documents were introduced automatically through the detector.
+The third document was used to verify recovery after a forced
+worker interruption during ingestion.
 
 ## 18. Reproducing the Demonstration
 
@@ -875,11 +889,28 @@ Inspect the report history and latest pointer.
 
 The final recorded demonstration also directly replayed the publication function and compared report identities, file hashes, catalog contents, history, and Elasticsearch counts.
 
+### 18.7 Reproduce Ingestion Worker Recovery
+
+Use a new document and a fresh input path, following the temporary-file/rename protocol in Section 18.1. The recorded experiment used `test_data/lab04/final_ingestion/event_sourcing_recovery.md` on a corpus that did not yet contain it.
+
+Monitor the worker output. After organization and catalog registration, terminate the actual worker Python process when `STAGE: index` appears, before Elasticsearch writes begin. The interruption window is short; if the workflow has already completed, use another fresh document. Keep Temporal and Elasticsearch running, then restart the worker as in Section 18.5.
+
+Verify the same workflow/run/task/document identities, an increased Activity attempt, preserved resource counters, one catalog entry, matching source hashes, and successful L1/L2 indexing and retrieval. Check that the input file has been moved and that the workflow completes. Use the audit command in Section 22 to verify consistency.
+
 ## 19. Final Demonstration Results
 
-The final demonstration was performed on December 16, 2026.
+The results in this section describe the original final
+demonstration on December 16, 2026. A subsequent supplementary
+ingestion experiment on December 17, 2026 extended the corpus
+from 60 to 63 documents and from 429 to 453 L2 fragments.
 
-It reused the existing corpus and introduced three new source documents and two new scheduled reports.
+The supplementary results are documented in Section 26.
+The historical topic reports and their original coverage
+statistics remain unchanged.
+
+The original demonstration reused the existing corpus and introduced three new source documents and two new scheduled reports.
+
+
 
 ### Corpus Growth
 
@@ -891,7 +922,7 @@ It reused the existing corpus and introduced three new source documents and two 
 | After third arrival | 59 | 59 | 382 |
 | After second scheduled report | 60 | 60 | 429 |
 
-The final corpus contains 56 source documents and four generated reports, including two reports from the earlier integration demonstration.
+At the end of the original demonstration, the corpus contained 56 source documents and four generated reports, including two reports from the earlier integration demonstration.
 
 ### Workflow Results
 
@@ -934,7 +965,7 @@ The second report contains evidence related to:
 
 The first report does not contain the new bioacoustics topic.
 
-Both original report hashes remained unchanged during final verification.
+Both demonstration report hashes were verified against their recorded identities and catalog hashes; the first report was also checked for preservation after the second report.
 
 ## 20. Retry and Recovery Results
 
@@ -1035,167 +1066,197 @@ Both reports can be located through their L0 catalog entries.
 
 ## 22. Corpus Audit
 
-Run:
+Run against the populated Elasticsearch instance:
 
 ```powershell
 python -m hierarchical_retrieval.audit `
     --manifest test_data/lab04_manifest.json
 ```
 
-Final result:
+Original demonstration result: 60 documents and 429 L2 fragments.
+
+Final verification result:
 
 ```json
 {
   "ok": true,
-  "documents": 60,
-  "fragments": 429
+  "documents": 63,
+  "fragments": 453
 }
 ```
 
-The manifest is stored in:
+The manifest at `test_data/lab04_manifest.json` contains all 63 catalog documents. Independent verification confirmed unique document IDs and paths, existence of every catalog file, matching SHA-256 content hashes, and matching manifest IDs, paths, titles and hashes.
 
-```text
-test_data/lab04_manifest.json
-```
+| Metadata field | Status | Documents |
+|---|---|---:|
+| `indexing_status` (legacy) | indexed | 12 |
+| `indexing_status` (legacy) | not_indexed | 51 |
+| `hierarchical_indexing_status` | indexed | 63 |
 
-The final audit confirms consistency of the submitted corpus and hierarchical indexes in the demonstrated environment.
+Legacy statuses were preserved during hierarchical metadata reconciliation. They are not a measure of L1/L2 indexing coverage.
 
-For a fresh Elasticsearch installation, the indexes must first be reconstructed using the existing hierarchical ingestion and indexing functionality. The manifest is verification data, not an Elasticsearch database dump.
+For a fresh Elasticsearch installation, reconstruct the indexes using the existing Lab 03 corpus preparation and indexing functionality before running the audit. The manifest is verification data, not an Elasticsearch database dump. Exact reconstruction of the submitted final index from a fresh clone was not independently verified.
 
 ## 23. Automated Tests
 
-Run:
-
 ```powershell
 python -m pytest -q
-```
-
-Final result:
-
-```text
-261 passed in 48.49s
-```
-
-Dependency verification:
-
-```powershell
 python -m pip check
 ```
 
-Result:
+Original regression result: 261 passed in 48.49s.
+
+Final regression and dependency results after the supplementary experiment:
 
 ```text
+261 passed in 51.40s
 No broken requirements found.
 ```
 
-The automated test suite covers the retained functionality from previous laboratories and the additional project implementation.
-
-The live Temporal demonstration complements the automated tests with actual workflow execution, LLM calls, Elasticsearch operations, Activity retries, and worker interruption.
+The live Temporal demonstration complements the automated tests with actual workflow execution, LLM calls, Elasticsearch operations, Activity retries and worker interruptions.
 
 ## 24. Execution Trace
 
-The main submission trace is:
+The single final submission trace is `traces/lab04_submission_trace.txt` (437,792 bytes at consolidation).
 
-```text
-traces/lab04_submission_trace.txt
-```
-
-It consolidates the following terminal logs and verification outputs:
-
-| Section | Contents |
+| Part | Evidence |
 |---|---|
-| 1 | Controller commands and execution output |
-| 2 | Automatic file detector |
-| 3 | Original Temporal worker |
-| 4 | Restarted Temporal worker |
-| 5 | Final verification transcript |
-| 6 | Post-demonstration metadata correction |
-| 7 | Metadata reconciliation |
-| 8 | Report verification |
-| 9 | Corpus audit |
-| 10 | Automated tests |
-| 11 | Dependency verification |
+| 1 | Original final demonstration: controller, detector, workers, report verification, metadata correction, audit and tests |
+| 2 | Historical publication-idempotency verification from December 14 |
+| 3 | Duplicate workflow rejection for the original demonstration |
+| 4 | Final supplementary ingestion, worker recovery, independent document checks, duplicate rejection, catalog and manifest verification, audit and tests |
 
-The trace retains original failures and recovery events.
+The four parts preserve the original execution evidence, including failures and recovery events. Source-file sizes and SHA-256 hashes identify the original logs. Concurrent terminal logs may overlap. The parts represent different experimental dates and corpus states, not one uninterrupted execution timeline.
 
-Each consolidated section includes source-file metadata and a SHA256 hash.
-
-The terminal sessions ran concurrently, so some sections overlap in time and content.
-
-The initial consolidated trace contained 2,730 lines and occupied 318,800 bytes.
-
-A credential-pattern scan returned zero potential matches. This scan is not an exhaustive security audit.
+Credential-pattern scans of the original main and supplementary traces returned zero potential matches. Such scans are not exhaustive security audits.
 
 ## 25. Verification Summary
 
 | Requirement | Result |
 |---|---|
-| Automatic document detection | PASS |
-| Automatic Temporal ingestion | PASS |
-| Document organization | PASS |
-| L0/L1/L2 indexing | PASS |
-| Searchability of new documents | PASS |
-| Duplicate workflow rejection | PASS |
-| Real Temporal Schedule | PASS |
-| Two scheduled reports | PASS |
-| Frozen analysis scope | PASS |
-| New-topic discovery | PASS |
-| Source-grounded evidence | PASS |
-| Explicit omissions | PASS |
-| Previous report preservation | PASS |
-| Report history and latest pointer | PASS |
+| Automatic detection, organization and Temporal ingestion | PASS |
+| L0/L1/L2 indexing and searchability | PASS |
+| Stable document identity and source integrity | PASS |
+| Automatic hierarchical indexing metadata for new documents | PASS |
+| Duplicate workflow rejection (SDK replay) | PASS |
+| Real Temporal Schedule and two scheduled demonstration reports | PASS |
+| Frozen analysis scope and subsequent new-topic discovery | PASS |
+| Grounded L2 evidence and explicit omissions | PASS |
+| Previous report preservation, history and latest pointer | PASS |
 | Activity failure and retry | PASS |
-| Forced worker interruption and recovery | PASS |
-| Persistent harness progress | PASS |
-| Persistent resource accounting | PASS |
+| Worker interruption during topic analysis | PASS |
+| Worker interruption during ingestion before Elasticsearch writes | PASS |
+| Persistent harness progress and resource accounting | PASS |
 | Publication replay | PASS |
-| Final corpus consistency | PASS |
-| Automated regression tests | 261/261 |
-| Local document content hashes | 60/60 PASS |
-| Git-staged document content hashes | 60/60 PASS |
-| Git line-ending preservation | PASS |
-| Implementation whitespace verification | PASS |
+| Final hierarchical corpus audit | PASS |
+| Final manifest consistency | PASS |
+| Local document content hashes | 63/63 PASS |
+| Original demonstration Git-staged document hashes | 60/60 PASS |
+| Final hierarchical indexing coverage | 63/63 |
+| Automated regression tests | 261/261 PASS |
+| Dependency verification | PASS |
 
-The `.gitattributes` configuration preserves the exact bytes
-of corpus documents and execution traces, preventing Git
-line-ending conversion from invalidating recorded content hashes.
+The `.gitattributes` configuration preserves exact corpus and trace bytes, preventing Git line-ending conversion from invalidating content hashes. Final Git-staged verification for the expanded corpus is a submission packaging check, separate from the recorded live experiments.
 
-The duplicate-rejection check used a controlled resubmission of the same deterministic workflow identities.
+## 26. Final Supplementary Ingestion and Recovery Verification
 
-The publication-replay check directly invoked the publication operation and verified that the stored results remained unchanged.
+On December 17, 2026 (local time, UTC+3), an additional experiment used implementation commit `4d87a99` to verify automatic hierarchical indexing metadata and actual worker recovery during ingestion.
 
-## 26. Supplementary Execution Evidence
+### 26.1 Automatic Document Ingestion
 
-- `traces/lab04_publication_idempotency.txt`: publication
-  replay verification from the December 14 demonstration.
-- `traces/lab04_duplicate_rejection.txt`: supplementary
-  duplicate-rejection verification using the three completed
-  ingestion workflow identities from the final demonstration.
+Three new documents arrived through the existing detector without manual invocation of the ingestion agent.
 
-These files supplement the main consolidated submission trace
-and are separate from its original execution timeline.
+| Document | L1 records | L2 fragments | Activity attempts |
+|---|---:|---:|---:|
+| `graph_message_passing.md` | 1 | 6 | 1 |
+| `hnsw_graph_search.md` | 1 | 9 | 1 |
+| `event_sourcing_recovery.md` | 1 | 9 | 2 |
+| Total | 3 | 24 | |
+
+All three were organized, registered, indexed and independently retrieved. Each received `hierarchical_indexing_status: indexed` automatically, without manual metadata correction.
+
+### 26.2 Forced Worker Interruption During Ingestion
+
+The worker was forcibly terminated while processing `event_sourcing_recovery.md`, after organization and L0 registration but before Elasticsearch writes began. Temporal and Elasticsearch remained running. At interruption, the document had one catalog entry, the indexing stage was pending, and the workflow remained running.
+
+After restart, Temporal retried the Activity. The completed organization stage was not repeated; the persistent harness resumed at indexing.
+
+| Property | Value |
+|---|---|
+| Workflow ID | `lab04-ingest-8bd3848b61f2453c695633873b59396e5a7028bf602fe25d2197c9ea320728f4` |
+| Run ID | `01a280be-7032-71ba-8f91-ea96b3a1926c` |
+| Harness task ID | Same as workflow ID |
+| Document ID | `86e72726-d999-42c5-88e8-ae22f342bc28` |
+| Activity attempts | 1 → 2 |
+| Token budget | 100,000 |
+| Budget increases | None |
+| Final status | Completed |
+
+### 26.3 Persistent Resource Accounting
+
+| Resource | At recovery | At completion |
+|---|---:|---:|
+| Input tokens | 2,837 | 5,775 |
+| Output tokens | 218 | 596 |
+| Reserved tokens | 8,731 | 0 |
+| Estimated tokens | 0 | 8,731 |
+| Model calls | 4 | 7 |
+| Steps | 4 | 7 |
+| Tool calls | 3 | 6 |
+| Failed model calls | 0 | 1 |
+
+The interrupted model-call reservation was conservatively converted to estimated usage, not reported as measured token consumption. The budget was neither reset nor increased. The recovered ingestion produced one L1 record and nine L2 fragments.
+
+### 26.4 Independent Verification and Duplicate Rejection
+
+| Document ID | Current path | Control code | Source lines |
+|---|---|---|---|
+| `5fe21e2c-2329-498c-99b8-c286a3f97796` | `data/graph_neural_networks/graph_message_passing.md` | `LAB04-FINAL-GNN-01` | 20–21 |
+| `e8364a7a-75c5-4b23-adcb-520e451fbeb8` | `data/vector_search/hnsw_graph_search.md` | `LAB04-FINAL-HNSW-02` | 40–41 |
+| `86e72726-d999-42c5-88e8-ae22f342bc28` | `data/event_sourcing/event_sourcing_recovery.md` | `LAB04-FINAL-RECOVERY-03` | 37–38 |
+
+All three passed independent checks for unique catalog entries, automatic hierarchical metadata, identical fixture/organized/catalog SHA-256 hashes, exact index counts and retrieval of the correct document identity, path, text and line range.
+
+The duplicate check resubmitted each deterministic workflow ID through the Temporal SDK with `WorkflowIDReusePolicy.REJECT_DUPLICATE`. All three submissions were rejected. Catalog, Elasticsearch and completed-workflow counts remained unchanged.
+
+### 26.5 Final Corpus State
+
+| Metric | Original demonstration | Final corpus |
+|---|---:|---:|
+| L0 documents | 60 | 63 |
+| L1 records | 60 | 63 |
+| L2 fragments | 429 | 453 |
+| Source documents | 56 | 59 |
+| Generated topic reports | 4 | 4 |
+| Completed ingestion workflows | 3 | 6 |
+| Completed topic workflows | 2 | 2 |
+| Total completed workflows | 5 | 8 |
+| Pending input files | 0 | 0 |
+| Hierarchically indexed documents (after reconciliation) | 60/60 | 63/63 |
+| Regression tests passed | 261 | 261 |
+
+All eight workflows in the recorded final experiment history were completed, both schedules were paused, and the input directory was empty. Existing reports were not regenerated; their coverage describes their original frozen scopes.
 
 ## 27. Limitations and Verification Notes
 
-- The final demonstration reused an existing corpus rather than an empty installation.
-- Both final reports have partial coverage because one source document is empty.
-- Topic labels are generated by an LLM and may exhibit semantic overlap or imperfect grouping, even when their supporting quotations are valid.
-- The forced worker interruption in the final demonstration occurred during topic analysis. Ingestion recovery was demonstrated through an actual Activity failure and retry.
-- Duplicate workflow rejection was tested through controlled workflow resubmission rather than a second physical file arrival.
-- The original duplicate-rejection and publication-replay execution outputs were not reliably captured by PowerShell transcription.
-- Hierarchical indexing metadata was corrected after the functional demonstration. The corrected implementation passed all 261 automated tests, and existing metadata was reconciled after a successful corpus audit.
+- The demonstration reused an existing corpus rather than an empty installation. Exact fresh-clone reconstruction of the final index was not independently verified.
+- Both scheduled demonstration reports have partial coverage because one source document is empty.
+- LLM-generated topic labels may exhibit semantic overlap or imperfect grouping despite valid supporting quotations.
+- The original demonstration verified ingestion recovery through an actual Activity failure and retry, and forced worker interruption during topic analysis. The supplementary experiment also verified forced worker interruption during ingestion, before Elasticsearch writes began. Interruption halfway through an Elasticsearch write was not independently demonstrated.
+- The supplementary controller transcript does not contain the explicit force-termination command. Recovery is evidenced by the original and restarted worker logs, preserved identities, Activity attempt 2 and post-recovery verification.
+- Duplicate rejection was tested through SDK workflow replay rather than a second physical file arrival.
+- Original duplicate-rejection and publication-replay outputs were not reliably captured by PowerShell transcription; separate recorded verification evidence is included in Parts 2 and 3. Publication replay directly invoked the publication operation, not a new scheduled workflow.
+- Hierarchical indexing metadata was corrected after the original functional demonstration. Existing metadata was reconciled after a successful audit. The supplementary experiment verified automatic metadata updates for new documents, and all 261 tests passed again.
 - File stability detection is heuristic. Temporary-file creation followed by atomic rename is recommended.
-- Document replacement and deletion synchronization are not implemented as part of this laboratory.
-- The Temporal development server and unsecured local Elasticsearch configuration are intended for laboratory use rather than production deployment.
+- Document replacement and deletion synchronization are outside the laboratory scope.
+- The Temporal development server and unsecured local Elasticsearch configuration are intended for laboratory use, not production deployment.
 
 ## 28. Conclusion
 
-Lab 04 integrates durable Temporal orchestration with the existing LLM-based document organization, agent harness, and hierarchical retrieval architecture.
+Lab 04 integrates durable Temporal orchestration with the existing LLM-based document organization, agent harness and hierarchical retrieval architecture without replacing the established agents.
 
-The system automatically processes new documents, maintains searchable hierarchical indexes, generates periodic evidence-grounded topic reports, and preserves report history.
+The implementation demonstrates automatic ingestion, scheduled grounded topic analysis, corpus growth, bounded retries, worker recovery during ingestion and topic analysis, persistent resource accounting, duplicate rejection and idempotent report publication.
 
-The final demonstration verifies automatic ingestion, scheduled analysis, corpus growth, Activity retry, worker recovery, persistent resource accounting, and report preservation.
+The final verified corpus contains 63 hierarchically indexed documents, 63 L1 records and 453 L2 fragments, including 59 source documents and four generated topic reports. All 261 automated tests pass, dependency verification reports no broken requirements, and the final hierarchical audit reports no consistency errors.
 
-The final corpus contains 60 indexed documents and 429 L2 fragments, with all 261 automated tests passing.
-
-The implementation demonstrates how existing LLM-based agents can be extended with durable workflow orchestration without replacing their established tool, retrieval, and execution-harness architecture.
+Complete execution evidence is provided in `traces/lab04_submission_trace.txt`.

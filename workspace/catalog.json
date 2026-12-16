@@ -782,5 +782,44 @@
     "indexing_status": "indexed",
     "note": "Generated topic report",
     "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "5fe21e2c-2329-498c-99b8-c286a3f97796",
+    "original_path": "input/lab04_final_ingestion/graph_message_passing.md",
+    "title": "Graph Message Passing",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/graph_neural_networks/graph_message_passing.md",
+    "category": "graph_neural_networks",
+    "content_hash": "759866c797c7f8f29efce4db6e4eb280e4d7a36fbe1be2bfe9635986a79501fe",
+    "classification_confidence": "high",
+    "classification_reason": "The document is a technical overview of graph neural networks, specifically message passing mechanisms, their applications (molecular property prediction, recommendation, social networks), and limitations (oversmoothing, neighbor sampling). It fits the graph_neural_networks topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "e8364a7a-75c5-4b23-adcb-520e451fbeb8",
+    "original_path": "input/lab04_final_ingestion/hnsw_graph_search.md",
+    "title": "Hnsw Graph Search",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/vector_search/hnsw_graph_search.md",
+    "category": "vector_search",
+    "content_hash": "d852a84e7850966764c95a2e2bd7bfd5a8dec2a187d10f3c293514626005e71d",
+    "classification_confidence": "high",
+    "classification_reason": "The document explains HNSW approximate nearest neighbor graph search: graph construction across layers, the search procedure, configuration parameters (M, efConstruction, efSearch), evaluation metrics, applications, and limitations, so it belongs to the vector search topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "86e72726-d999-42c5-88e8-ae22f342bc28",
+    "original_path": "input/lab04_final_ingestion/event_sourcing_recovery.md",
+    "title": "Event Sourcing Recovery",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/event_sourcing/event_sourcing_recovery.md",
+    "category": "event_sourcing",
+    "content_hash": "074e68cb92b664c96af8d950261a74f4c6d53a16f4b649e8f9e432b5bd582445",
+    "classification_confidence": "high",
+    "classification_reason": "The document focuses on event sourcing patterns and durable state recovery: immutable event logs, state reconstruction via replay and snapshots, idempotency, failure recovery with checkpoints, and consistency guarantees.",
+    "hierarchical_indexing_status": "indexed"
   }
 ]

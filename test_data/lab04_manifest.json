@@ -114,6 +114,12 @@
     "content_hash": "7e6d21c8d0787758c32897af6696e846f14e52827be1d6d4ecda78e2ed45d1ed"
   },
   {
+    "document_id": "5fe21e2c-2329-498c-99b8-c286a3f97796",
+    "path": "data/graph_neural_networks/graph_message_passing.md",
+    "title": "Graph Message Passing",
+    "content_hash": "759866c797c7f8f29efce4db6e4eb280e4d7a36fbe1be2bfe9635986a79501fe"
+  },
+  {
     "document_id": "6297a305-48f5-40b3-85e3-180683ca317f",
     "path": "data/storage/storage_07.md",
     "title": "Storage 07",
@@ -148,6 +154,12 @@
     "path": "data/courses/mislabeled_search.md",
     "title": "Mislabeled Search",
     "content_hash": "b894f4c9419e97d907b09230a30f0359ec3af8844a022303bebf53127f5c3d48"
+  },
+  {
+    "document_id": "86e72726-d999-42c5-88e8-ae22f342bc28",
+    "path": "data/event_sourcing/event_sourcing_recovery.md",
+    "title": "Event Sourcing Recovery",
+    "content_hash": "074e68cb92b664c96af8d950261a74f4c6d53a16f4b649e8f9e432b5bd582445"
   },
   {
     "document_id": "8d50972e-d957-4d1a-844b-bfba1a8c5002",
@@ -328,6 +340,12 @@
     "path": "data/agents/agents_09.md",
     "title": "Agents 09",
     "content_hash": "97067ae6867c85363d1526e306008e5512f56139b970f6d47dc7307d71c2378c"
+  },
+  {
+    "document_id": "e8364a7a-75c5-4b23-adcb-520e451fbeb8",
+    "path": "data/vector_search/hnsw_graph_search.md",
+    "title": "Hnsw Graph Search",
+    "content_hash": "d852a84e7850966764c95a2e2bd7bfd5a8dec2a187d10f3c293514626005e71d"
   },
   {
     "document_id": "ee2ff61d-418c-4b8d-9e0e-0582c4f7bcfb",
