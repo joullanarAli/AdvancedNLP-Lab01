@@ -46,7 +46,8 @@ def render(state):
     for topic, rows in sorted(groups.items()):
         lines.extend(['', '### '+topic])
         for r in rows:
-            lines.extend(['- '+r['description'], f"  Source: [{r['path']}](../../{r['path']}) — document `{r['document_id']}`, L2 `{r['fragment_id']}`, lines {r['start_line']}–{r['end_line']}", '  > '+r['quote'].replace('\n','\n  > ')])
+            source_link = "../" + r["path"].removeprefix("data/")
+            lines.extend(['- '+r['description'], f"  Source: [{r['path']}]({source_link}) — document `{r['document_id']}`, L2 `{r['fragment_id']}`, lines {r['start_line']}–{r['end_line']}", '  > '+r['quote'].replace('\n','\n  > ')])
     lines.extend(['','## Frozen corpus'])
     lines.extend(f"- {e['document_id']} — {e['current_path']} — {'read' if e['document_id'] in results else 'unread'}" for e in docs)
     lines.extend(['','## Omissions'])

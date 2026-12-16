@@ -7,8 +7,55 @@ from pathlib import Path
 from .corpus import document_record, source
 from .schema import ensure_indices, INDICES
 from .embeddings import DIMENSIONS
+import os
+import tempfile
 
 
+def mark_document_indexed(root, document_id, expected_hash):
+    """Update L0 only after successful hierarchical indexing."""
+    catalog_path = Path(root) / 'catalog.json'
+
+    entries = json.loads(
+        catalog_path.read_text(encoding='utf-8-sig')
+    )
+
+    matches = [
+        e for e in entries
+        if e['document_id'] == document_id
+    ]
+
+    if len(matches) != 1:
+        raise ValueError('Expected exactly one catalog document')
+
+    entry = matches[0]
+
+    if entry['content_hash'] != expected_hash:
+        raise ValueError('Catalog content changed during indexing')
+
+    if entry.get('hierarchical_indexing_status') == 'indexed':
+        return
+
+    entry['hierarchical_indexing_status'] = 'indexed'
+
+    # Atomic replacement protects against partially written catalogs.
+    fd, temp_path = tempfile.mkstemp(
+        prefix='.catalog-',
+        suffix='.tmp',
+        dir=catalog_path.parent
+    )
+
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(entries, f, ensure_ascii=False, indent=2)
+            f.write('\n')
+            f.flush()
+            os.fsync(f.fileno())
+
+        os.replace(temp_path, catalog_path)
+
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
 def index_document(root, es, embedder, document_id, description, summary):
     root = Path(root).resolve()
     entries = json.loads((root / 'catalog.json').read_text(encoding='utf-8-sig'))
@@ -49,6 +96,19 @@ def index_document(root, es, embedder, document_id, description, summary):
     written = len(pending)
     es.indices.refresh(index=','.join(INDICES.values()))
     counts = {level:es.count(index=idx, query={'term':{'document_id':document_id}})['count'] for level,idx in INDICES.items()}
-    if counts != {'L1':1,'L2':len(fragments)}:
+    if counts != {'L1': 1, 'L2': len(fragments)}:
         raise ValueError(f'Unexpected indexed counts: {counts}')
-    return {'ok':True,'document_id':document_id,'counts':counts,'new_records':written}
+
+    # Update catalog metadata only after successful verification.
+    mark_document_indexed(
+        root,
+        document_id,
+        entry['content_hash'],
+    )
+
+    return {
+        'ok': True,
+        'document_id': document_id,
+        'counts': counts,
+        'new_records': written,
+    }

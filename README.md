@@ -1,983 +1,1201 @@
-﻿# Lab 03 — Hybrid Navigational Search
-
-Advanced NLP — ITMO University
-
-Hierarchical corpus retrieval, hybrid search, natural-language delegation, and persistent exhaustive traversal using LangGraph, Elasticsearch, MCP, and the durable agent harness developed in Labs 01 and 02.
+﻿# Lab 04 — Automated Corpus Ingestion and Scheduled Topic Analysis with Temporal
 
 ## 1. Overview
 
-Lab 03 extends the conversational file organizer and durable agent harness developed in the previous labs into a hierarchical corpus retrieval system.
+This project extends the conversational file organizer, durable agent harness, and hierarchical retrieval system developed in Labs 01–03 with automatic document ingestion and scheduled corpus-wide topic analysis using Temporal.
 
-The implementation provides:
+The system implements two independent automated workflows:
 
-- Agentic document ingestion and organization.
-- Hierarchical L0/L1/L2 corpus representation.
-- Full-text, grep, and vector search at L1 and L2.
-- A conversational main agent.
-- A specialized deep-search subagent.
-- A specialized exhaustive-search subagent.
-- Natural-language task delegation.
-- Persistent checkpoints and resource accounting.
-- Complete exhaustive traversal without top-k filtering.
-- Partial execution and cross-process recovery.
-- Verified evidence references to original source documents.
+- **IngestionWorkflow:** automatically detects, organizes, catalogs, and indexes newly added documents.
+- **TopicWorkflow:** periodically analyzes the indexed corpus and publishes a grounded Markdown report containing discovered topics, supporting evidence, and explicit coverage information.
 
-The final demonstration corpus contains 50 documents and 210 L2 fragments. All 250 automated regression tests passed.
+Both workflows reuse the existing LLM-based agents, MCP tools, Elasticsearch indexes, and persistent execution harness.
 
-## 2. Relationship to Previous Labs
+The system supports bounded retries, duplicate protection, durable progress, worker interruption and recovery, and idempotent report publication.
 
-Lab 03 reuses and extends the existing implementations rather than introducing an independent system.
+## 2. Objectives
 
-| Lab | Reused components |
-|---|---|
-| Lab 01 | Filesystem tools, document organization, stable document IDs, catalog management, organization/indexing skills, and Elasticsearch integration through MCP |
-| Lab 02 | Durable LangGraph harness, context compaction, resource budgets, guardrails, output limits, artifacts, checkpoints, and persistent recovery |
-| Lab 03 | Hierarchical indexing, L0/L1/L2 navigation, hybrid retrieval, deep-search delegation, and exhaustive traversal |
+The main objectives of Lab 04 are:
 
-The inherited harness configuration, environment setup, and recovery mechanisms are documented in the [Lab 02 README](README_LAB02.md).
-
-The original Lab 01 implementation is available in the repository's earlier history.
+- Automatically process completed document arrivals without manual CLI interaction.
+- Preserve document identity and source provenance throughout ingestion.
+- Maintain consistency between the filesystem, document catalog, and Elasticsearch.
+- Execute periodic topic analysis through a real Temporal Schedule.
+- Freeze the analysis scope at the beginning of each report.
+- Produce evidence-grounded reports with explicit coverage and omissions.
+- Recover interrupted execution without resetting accumulated resource usage.
+- Prevent duplicate ingestion and duplicate report publication.
+- Preserve previous reports and maintain a latest-report pointer.
 
 ## 3. Architecture
 
-### 3.1 Ingestion Agent
+```text
+                    New documents
+                          |
+                          v
+                  workspace/input/
+                          |
+                          v
+                  File Detector
+                          |
+                          v
+                   Temporal Server
+                          |
+             +------------+------------+
+             |                         |
+             v                         v
+      IngestionWorkflow           TopicWorkflow
+             |                         |
+             v                         v
+       ingest_file              analyze_topics
+             |                         |
+             v                         v
+      Lab 01/03 Agent          Durable Topic Agent
+             |                         |
+             +------------+------------+
+                          |
+                          v
+                 Lab 02 Agent Harness
+                          |
+             +------------+------------+
+             |            |            |
+             v            v            v
+          L0 Catalog   L1 Index     L2 Index
+             |                         |
+             |                         v
+             |                  Grounded Evidence
+             |                         |
+             |                         v
+             |                  publish_topics
+             |                         |
+             +-------------------------+
+                          |
+                          v
+               Markdown Topic Reports
+```
 
-- `hierarchical_retrieval/ingest.py`: separate agentic ingestion CLI with bounded per-document organization and indexing stages and persistent task state.
-- `hierarchical_retrieval/indexer.py`: validates deterministic identifiers and writes L1/L2 representations to Elasticsearch.
-- Reuses the Lab 01 organizer, catalog, skills, and MCP integration.
-- Reuses the Lab 02 harness for execution limits, checkpoints, resource accounting, and recovery.
-- Preserves stable document IDs when documents are moved.
-- Supports ingestion of additional files without rebuilding the existing corpus.
-- Repeated ingestion of unchanged documents does not create duplicate index records.
+Temporal is responsible for workflow orchestration, activity scheduling, retry policies, and durable workflow execution.
 
-### 3.2 Corpus Organization
+Filesystem operations, Elasticsearch access, embedding generation, LLM calls, and report publication are performed inside Activities rather than workflow definitions.
 
-The hierarchical corpus implementation is provided by:
+Large documents, agent state, and intermediate analysis results are maintained outside Temporal workflow history.
 
-- `hierarchical_retrieval/corpus.py`
-- `hierarchical_retrieval/schema.py`
-- `hierarchical_retrieval/retrieval.py`
+## 4. Reuse of Previous Laboratories
 
-The corpus is organized into three levels:
-
-| Level | Description |
+| Laboratory | Reused functionality |
 |---|---|
-| L0 | Complete corpus catalog, folders, document identifiers, paths, and navigation to L1 |
-| L1 | Document title, description, summary, structure, and section pointers |
-| L2 | Complete original source text divided into accessible fragments with exact source positions |
+| Lab 01 | File organization, filesystem tools, document catalog, MCP integration |
+| Lab 02 | Durable execution harness, resource budgets, persistent task state, grounding, context management |
+| Lab 03 | Hierarchical retrieval, semantic embeddings, L0/L1/L2 indexing, source verification |
+| Lab 04 | Automatic ingestion, Temporal workflows, scheduled topic analysis, recovery, report publication |
 
-Document IDs are stable catalog identifiers.
+The previous laboratory documentation is preserved in:
 
-Fragment IDs follow the format:
+- `README_LAB02.md`
+- `README_LAB03.md`
 
-`document_id:start-end`
+Lab 04 does not replace the existing agent architecture with a new independent ReAct implementation.
 
-SHA-256 source hashes and inclusive line/page positions are retained.
-
-L2 text is partitioned at headings and pages and bounded by 12 lines or 1200 characters where possible. A single long source line may exceed the character target.
-
-The implementation does not use OpenViking or another external hierarchical corpus organization framework.
-
-### 3.3 Elasticsearch and Embeddings
-
-The implementation uses two Elasticsearch indices:
-
-- `lab03_l1`
-- `lab03_l2`
-
-L0 is stored in:
-
-`workspace/catalog.json`
-
-The supported retrieval methods are:
-
-- Full-text search using Elasticsearch `multi_match` with stable document ordering.
-- Case-sensitive literal grep search with exact source positions.
-- Vector search using normalized sentence embeddings.
-
-Embedding configuration:
-
-| Parameter | Value |
-|---|---|
-| Model | `sentence-transformers/all-MiniLM-L6-v2` |
-| Revision | `c9745ed1d9f207416be6d2e6f8de32d1f16199bf` |
-| Embedding dimension | 384 |
-| Normalization | Enabled |
-| Similarity | Cosine similarity |
-| Execution | CPU, isolated subprocess |
-
-Embedding computation runs in isolated CPU subprocesses.
-
-Dependencies and embedding-model settings are pinned for reproducibility.
-
-### 3.4 Main Agent
-
-Implemented in:
-
-- `hierarchical_retrieval/chat.py`
-- `hierarchical_retrieval/agents.py`
-
-The main agent:
-
-- Provides a conversational CLI.
-- Preserves conversation context across turns.
-- Answers simple questions directly.
-- Uses read-only MCP retrieval tools.
-- Navigates between L0, L1, and L2.
-- Verifies evidence against original L2 source text.
-- Delegates complex investigations to the deep-search subagent.
-- Delegates complete-scope investigations to the exhaustive-search subagent.
-- Reports insufficient evidence instead of inventing source references.
-
-### 3.5 Deep-Search Subagent
-
-Implemented in:
-
-- `hierarchical_retrieval/delegation.py`
-- `hierarchical_retrieval/observations.py`
-- `hierarchical_retrieval/deep_report.py`
-
-The deep-search subagent:
-
-- Receives a natural-language assignment from the main agent.
-- Runs in a separate child graph and context.
-- Supports multiple subquestions and search rounds.
-- Uses full-text, grep, and vector search at both L1 and L2.
-- Navigates to original source fragments.
-- Maintains a durable observation ledger.
-- Preserves verified evidence and source references.
-- Returns grounded results and resource usage.
-- Terminates at configured resource or progress limits.
-
-The parent agent can access omitted observations through the `deep_facts` tool.
-
-The CLI renders the grounded result artifact from observed searches and verified source text. Repeated rounds without new progress are bounded.
-
-### 3.6 Exhaustive-Search Subagent
-
-Implemented in:
-
-- `hierarchical_retrieval/exhaustive.py`
-- `hierarchical_retrieval/coverage_tools.py`
-
-The exhaustive-search implementation uses:
-
-- Blocking child graphs.
-- A frozen finite document scope.
-- A durable visited registry.
-- Sequential complete L2 traversal.
-- Per-invocation fragment budgets.
-- Persistent traversal cursors.
-- Complete pagination of explicitly requested non-ranked L2 grep and full-text results.
-- No vector or ranked candidate exclusion.
-
-The controller freezes the L0 scope, derives the complete fragment queue from document layout, enumerates explicitly requested non-ranked L2 search pages, and reads each original fragment through the shared harness guard.
-
-A fresh child graph receives one verified fragment and exposes only the `assess_fragment` tool.
-
-The controller persists each assessment before advancing the traversal cursor.
-
-Additional matching evidence is accessible through `exhaustive_results`.
-
-Search results never restrict the exhaustive traversal queue.
-
-Completion is reported only after the complete frozen scope has been processed and required enumeration has finished.
-
-### 3.7 Delegation Mode
-
-The implementation uses blocking delegation.
-
-Each specialized subagent has a separate context and receives a natural-language assignment. Parent/child relationships, checkpoints, resource accounting, and evidence references are preserved.
-
-Nonblocking execution is not implemented. Nonblocking-specific verification scenarios are therefore not applicable.
-
-### 3.8 Prompts, Skills, and Shared Harness
-
-Role-specific prompts are stored in:
-
-- `prompts/lab03_ingestion.txt`
-- `prompts/lab03_main.txt`
-- `prompts/lab03_deep.txt`
-- `prompts/lab03_exhaustive.txt`
-
-The organization and indexing skills are inherited from Lab 01.
-
-The shared Lab 02 harness provides:
-
-- Resource budgets.
-- Context compaction.
-- Bounded tool outputs.
-- Durable artifacts.
-- Filesystem path validation.
-- Checkpoints.
-- Persistent recovery.
-- Model and tool usage accounting.
-
-Runtime databases and artifacts under `artifacts/` are excluded from submission.
-
-## 4. Repository Structure
+## 5. Repository Structure
 
 ```text
 .
+├── agent_app.py
+├── tools.py
+├── corpus_automation/
+│   ├── __init__.py
+│   ├── activities.py
+│   ├── config.py
+│   ├── detector.py
+│   ├── identity.py
+│   ├── ingestion.py
+│   ├── lock.py
+│   ├── move_journal.py
+│   ├── report_io.py
+│   ├── schedules.py
+│   ├── topics.py
+│   ├── worker.py
+│   └── workflows.py
 ├── harness/
-│   └── Shared durable agent harness from Lab 02
-├── hierarchical_retrieval/
-│   ├── agents.py
-│   ├── audit.py
-│   ├── chat.py
-│   ├── corpus.py
-│   ├── coverage_tools.py
-│   ├── deep_report.py
-│   ├── delegation.py
-│   ├── embedding_worker.py
-│   ├── embeddings.py
-│   ├── exhaustive.py
-│   ├── indexer.py
 │   ├── ingest.py
-│   ├── observations.py
+│   ├── budget.py
+│   ├── state_store.py
+│   ├── task.py
+│   └── ...
+├── hierarchical_retrieval/
+│   ├── audit.py
+│   ├── corpus.py
+│   ├── indexer.py
 │   ├── retrieval.py
-│   └── schema.py
-├── prompts/
-│   ├── lab03_deep.txt
-│   ├── lab03_exhaustive.txt
-│   ├── lab03_ingestion.txt
-│   └── lab03_main.txt
-├── scripts/
-│   └── generate_lab03_corpus.py
+│   ├── schema.py
+│   └── ...
+├── workspace/
+│   ├── input/
+│   ├── data/
+│   │   └── _reports/
+│   ├── catalog.json
+│   ├── topic_reports.json
+│   ├── mcp_es_server.py
+│   └── skills/
 ├── test_data/
-│   └── lab03_manifest.json
+│   ├── lab04/
+│   │   ├── initial_arrivals/
+│   │   ├── corpus_growth/
+│   │   └── final_demo/
+│   └── lab04_manifest.json
 ├── tests/
 ├── traces/
-├── workspace/
-│   ├── catalog.json
-│   ├── data/
-│   ├── input/
-│   ├── skills/
-│   └── mcp_es_server.py
-├── test_lab03_mcp_embedding.py
-├── test_lab03_retrieval_live.py
+│   ├── lab04_submission_trace.txt
+│   ├── lab04_publication_idempotency.txt
+│   └── lab04_duplicate_rejection.txt
 ├── requirements.txt
+├── .env.example
 ├── README_LAB02.md
+├── README_LAB03.md
 └── README.md
 ```
 
-The structure above highlights the principal Lab 03 components and inherited infrastructure. Additional files from previous labs remain in the repository.
+Runtime SQLite databases and intermediate artifacts are stored locally under `artifacts/` and are not committed.
 
-## 5. Environment and Installation
+## 6. Implementation Components
 
-### 5.1 Requirements
+| Module | Responsibility |
+|---|---|
+| `detector.py` | Detect stable document arrivals and submit ingestion workflows |
+| `identity.py` | Generate deterministic ingestion identities |
+| `workflows.py` | Define Temporal workflows and activity execution policies |
+| `activities.py` | Execute ingestion, topic analysis, and report publication |
+| `ingestion.py` | Connect Temporal ingestion with persistent harness tasks |
+| `harness/ingest.py` | Guarded ingestion agent with frozen scope and durable progress |
+| `move_journal.py` | Recover interrupted document moves |
+| `topics.py` | Corpus-wide topic analysis and publication |
+| `report_io.py` | Report rendering and persistence support |
+| `lock.py` | Coordinate corpus-writing operations |
+| `worker.py` | Register workflows and Activities with Temporal |
+| `schedules.py` | Create, inspect, pause, resume, and delete Temporal Schedules |
+| `config.py` | Load Temporal connection configuration |
+| `indexer.py` | Validate and index hierarchical document records |
+| `audit.py` | Verify corpus consistency and generate a manifest |
+
+## 7. Hierarchical Storage Model
+
+The project retains the hierarchical storage model introduced in Lab 03.
+
+### L0 — Document Catalog
+
+Stored in:
+
+```text
+workspace/catalog.json
+```
+
+The catalog maintains document identity, original path, current path, category, content hash, and indexing metadata.
+
+Legacy excerpt indexing and hierarchical indexing are represented separately:
+
+- `indexing_status`: legacy excerpt indexing state.
+- `hierarchical_indexing_status`: verified L1/L2 indexing state.
+
+The hierarchical status is updated only after successful Elasticsearch indexing and count verification.
+
+Catalog updates use atomic file replacement to reduce the risk of partially written JSON files.
+
+### L1 — Document-Level Index
+
+Elasticsearch index:
+
+```text
+lab03_l1
+```
+
+Contains document-level information, including identity, path, title, description, summary, structure, and semantic embedding.
+
+### L2 — Fragment-Level Index
+
+Elasticsearch index:
+
+```text
+lab03_l2
+```
+
+Contains source fragments, document references, fragment identities, exact text, line ranges, and semantic embeddings.
+
+The indexing implementation validates source coverage and fragment text against the original document.
+
+### Semantic Embeddings
+
+The existing Lab 03 embedding configuration is reused:
+
+- Model: `sentence-transformers/all-MiniLM-L6-v2`
+- Embedding dimension: 384
+- Execution: CPU
+
+## 8. Task 1 — Automatic Document Ingestion
+
+### 8.1 File Detection
+
+The detector periodically scans `workspace/input/` for supported documents.
+
+Supported formats:
+
+- `.md`
+- `.txt`
+
+The detector checks file size and modification time across consecutive scans before submitting a document.
+
+Temporary files with unsupported extensions are ignored. Producers can therefore write a temporary file and rename it to its final extension after writing is complete.
+
+The stability check is a practical heuristic rather than a guarantee that an arbitrary external writer has finished. Atomic rename is the recommended arrival protocol.
+
+### 8.2 Workflow Identity
+
+An ingestion workflow identity is derived deterministically from the document's input path and content hash.
+
+Repeated submission of the same identity uses Temporal's duplicate-rejection policy.
+
+This prevents repeated detector events from creating multiple workflow executions for the same document arrival.
+
+### 8.3 Ingestion Execution
+
+The ingestion workflow executes the existing guarded ingestion agent through an Activity.
+
+The agent:
+
+1. Validates the input document and its content hash.
+2. Freezes the document scope.
+3. Inspects the document.
+4. Determines an appropriate category.
+5. Moves the document into the organized data directory.
+6. Registers or reconciles its L0 identity.
+7. Generates and indexes L1 and L2 records.
+8. Verifies successful indexing.
+9. Records durable completion.
+
+The ingestion agent uses the existing filesystem tools and MCP integration.
+
+### 8.4 Recovery and Idempotency
+
+Recovery is supported by:
+
+- Deterministic workflow identities.
+- Persistent harness task identities.
+- Durable progress records.
+- Move-intent reconciliation.
+- Stable document identities.
+- Deterministic Elasticsearch record identities.
+- Verification before completion.
+
+If a document has already been moved successfully, a retry can reconcile its catalog entry and continue indexing rather than moving the document again.
+
+The detector rescans the input directory when restarted.
+
+Document replacement and deletion synchronization are outside the scope of this laboratory.
+
+## 9. Task 2 — Scheduled Corpus Topic Analysis
+
+### 9.1 Temporal Schedule
+
+Topic analysis is triggered by a real Temporal Schedule.
+
+The schedule supports configurable execution intervals and token budgets.
+
+The overlap policy is `SKIP`, preventing overlapping executions of the same schedule.
+
+The demonstration used:
+
+- Schedule ID: `lab04-final-topics`
+- Interval: 300 seconds
+- Token budget: 600,000 tokens per analysis
+
+### 9.2 Frozen Corpus Scope
+
+At the beginning of a topic-analysis task, the source-document scope is frozen.
+
+Generated reports are excluded from the source corpus.
+
+Documents added after the scope is frozen are considered in a subsequent report rather than silently changing the current report's scope.
+
+### 9.3 Topic Discovery and Grounding
+
+The topic-analysis agent examines document-level information and uses L2 fragments as supporting evidence.
+
+Topics are associated with descriptions and verified source references.
+
+Evidence includes:
+
+- Document identity.
+- Document path.
+- Fragment identity.
+- Source line range.
+- Verbatim supporting quotation.
+
+The analysis processes documents incrementally and persists completed progress.
+
+The report distinguishes successfully analyzed documents from unread or failed documents.
+
+### 9.4 Report Publication
+
+Reports are generated as Markdown files under:
+
+```text
+workspace/data/_reports/
+```
+
+Each report contains:
+
+- Analysis period.
+- Frozen corpus scope.
+- Coverage information.
+- Report status.
+- Discovered topics and descriptions.
+- Supporting document references.
+- L2 evidence and source links.
+- Explicit omissions and errors.
+
+Reports are registered in L0 and indexed through the hierarchical retrieval system.
+
+Report history and the latest-report pointer are maintained in:
+
+```text
+workspace/topic_reports.json
+```
+
+A stable report identity is derived from the corresponding analysis execution.
+
+Repeated publication of the same report identity does not create another report or another catalog entry.
+
+Previously published reports remain available.
+
+## 10. Temporal Workflows and Activities
+
+### Workflows
+
+| Workflow | Purpose |
+|---|---|
+| `IngestionWorkflow` | Automatically organize and index one document arrival |
+| `TopicWorkflow` | Analyze a frozen corpus and publish its report |
+
+### Activities
+
+| Activity | Purpose |
+|---|---|
+| `ingest_file` | Execute the guarded ingestion agent |
+| `analyze_topics` | Discover topics and persist grounded analysis |
+| `publish_topics` | Publish and register the completed report |
+
+The topic workflow separates analysis from publication so that publication can be retried independently.
+
+### Retry and Timeout Configuration
+
+| Activity | Start-to-close timeout | Schedule-to-close timeout | Maximum attempts |
+|---|---:|---:|---:|
+| `ingest_file` | 70 minutes | 4 hours | 3 |
+| `analyze_topics` | 70 minutes | 4 hours | 3 |
+| `publish_topics` | 10 minutes | 35 minutes | 3 |
+
+Ingestion and topic analysis emit periodic Activity heartbeats.
+
+The configured heartbeat timeouts are:
+
+- Ingestion: 45 seconds.
+- Topic analysis: 90 seconds.
+
+The worker processes at most one Activity concurrently. Corpus-writing operations are additionally coordinated through a shared writer lock.
+
+Incomplete ingestion results are not silently reported as successful completion.
+
+## 11. Durable Agent Harness
+
+The Lab 02 harness provides persistent execution state and resource accounting.
+
+The automated workflows retain:
+
+- Harness task identity.
+- Task status.
+- Frozen document scope.
+- Completed work.
+- Model-call counters.
+- Tool-call counters.
+- Token consumption.
+- Failed-call information.
+- Intermediate artifacts.
+
+A Temporal Activity retry reconnects to the corresponding persistent harness task.
+
+Previously completed work is retained, and accumulated resource usage is not reset when a worker restarts.
+
+The default ingestion token budget is 100,000 tokens. The demonstrated topic-analysis budget is 600,000 tokens.
+
+The existing harness also provides context management, resource limits, grounding, and output controls.
+
+## 12. Installation
+
+### Requirements
 
 - Python 3.12.
+- Docker.
 - Elasticsearch 8.17.
-- Docker for local Elasticsearch deployment.
-- An OpenAI-compatible LLM endpoint.
-- Access to the configured ITMO model endpoint.
-- The pinned sentence-transformer embedding model.
+- Temporal CLI.
+- Access to an OpenAI-compatible LLM endpoint.
+- Access to the configured embedding model.
 
-The recorded real-model experiments used `qwen3.8-27b`.
+The implementation was demonstrated on Windows using PowerShell.
 
-See the [Lab 02 README](README_LAB02.md) for inherited environment configuration, model settings, and Docker setup.
-
-Configure credentials in a local `.env` file. Never commit actual API keys or credentials.
-
-Run all commands from the repository root.
-
-### 5.2 Install Dependencies
+### Create the Python Environment
 
 ```powershell
+python -m venv .venv
+
+.\.venv\Scripts\Activate.ps1
+
 python -m pip install -r requirements.txt
+```
+
+Verify dependencies:
+
+```powershell
 python -m pip check
 ```
 
-Cache the pinned embedding model before offline operation.
+### Main Dependency Versions
 
-### 5.3 Prepare Elasticsearch
+| Dependency | Version |
+|---|---|
+| LangGraph | 0.6.11 |
+| LangChain | 0.3.27 |
+| LangChain MCP Adapters | 0.1.11 |
+| MCP | 1.12.4 |
+| Elasticsearch Python Client | 8.17.0 |
+| Sentence Transformers | 3.4.1 |
+| Transformers | 4.57.6 |
+| PyTorch | 2.15.0 |
+| Temporal Python SDK | 1.38.0 |
+| Protobuf | 7.37.0 |
+| Nexus RPC | 1.6.0 |
+| Pytest | 8.4.2 |
 
-Start the local Elasticsearch instance using the inherited setup instructions in the [Lab 02 README](README_LAB02.md).
+The complete pinned dependency list is available in `requirements.txt`.
 
-The Lab 03 implementation creates and uses the `lab03_l1` and `lab03_l2` indices.
+## 13. Environment Configuration
 
-For independent reproduction, use a separate Elasticsearch instance or clean isolated indices. Do not delete the indices belonging to an existing demonstration corpus.
+Create a local environment file:
 
-## 6. Corpus and Index Reproduction
+```powershell
+Copy-Item .env.example .env
+```
 
-The final demonstration corpus contains:
+Configure the LLM endpoint and credentials in `.env`.
 
-| Component | Count |
+Example configuration:
+
+```dotenv
+WORKSPACE=./workspace
+ELASTIC_URL=http://localhost:9200
+ELASTIC_INDEX=lab02_excerpts
+
+ITMO_LLM_MODEL=qwen3.8-27b
+
+TEMPORAL_ADDRESS=127.0.0.1:7233
+TEMPORAL_NAMESPACE=default
+TEMPORAL_TASK_QUEUE=lab04
+```
+
+The LLM base URL and authentication variables must match the configured provider.
+
+Do not commit `.env` or authentication credentials.
+
+Run all project commands from the repository root.
+
+## 14. Starting the Infrastructure
+
+### Elasticsearch
+
+For a new local Elasticsearch installation:
+
+```powershell
+docker run -d --name lab01-es `
+    -p 9200:9200 `
+    -e "discovery.type=single-node" `
+    -e "xpack.security.enabled=false" `
+    -e "ES_JAVA_OPTS=-Xms1g -Xmx1g" `
+    docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+```
+
+If the existing container is already available:
+
+```powershell
+docker start lab01-es
+```
+
+Verify the connection:
+
+```powershell
+Invoke-RestMethod http://localhost:9200
+```
+
+The disabled-security configuration is intended for local development only.
+
+### Temporal Server
+
+Install the Temporal CLI using the official installation instructions:
+
+https://docs.temporal.io/cli
+
+Start a persistent local development server in a separate terminal:
+
+```powershell
+New-Item -ItemType Directory -Force `
+    "$env:USERPROFILE\tools\temporal" | Out-Null
+
+temporal server start-dev `
+    --db-filename "$env:USERPROFILE\tools\temporal\temporal.db"
+```
+
+Default endpoints:
+
+- Temporal service: `127.0.0.1:7233`
+- Temporal Web UI: `http://localhost:8233`
+
+Verify the service:
+
+```powershell
+temporal operator cluster health
+```
+
+The demonstration used Temporal CLI 1.10.2 and Temporal Server 1.32.3.
+
+## 15. Starting the Worker and Detector
+
+### Terminal 1 — Temporal Server
+
+Keep the Temporal development server running.
+
+### Terminal 2 — Worker
+
+Activate the Python environment and run:
+
+```powershell
+python -u -m corpus_automation.worker
+```
+
+Expected startup message:
+
+```text
+WORKER READY: 127.0.0.1:7233 default lab04
+```
+
+### Terminal 3 — Detector
+
+```powershell
+python -u -m corpus_automation.detector
+```
+
+The detector continuously monitors the input directory.
+
+### Terminal 4 — Controller
+
+Use this terminal for document arrivals, schedule management, and verification.
+
+To capture native Python output reliably in PowerShell, use:
+
+```powershell
+python -u -m corpus_automation.worker 2>&1 |
+    Tee-Object -FilePath traces/worker_demo.txt
+```
+
+The same logging approach can be used for the detector.
+
+## 16. Schedule Management
+
+Create a schedule:
+
+```powershell
+python -m corpus_automation.schedules create `
+    --id lab04-demo `
+    --seconds 300 `
+    --tokens 600000
+```
+
+Inspect the schedule:
+
+```powershell
+python -m corpus_automation.schedules status `
+    --id lab04-demo
+```
+
+Pause the schedule:
+
+```powershell
+python -m corpus_automation.schedules pause `
+    --id lab04-demo
+```
+
+Resume the schedule:
+
+```powershell
+python -m corpus_automation.schedules resume `
+    --id lab04-demo
+```
+
+Delete the schedule when it is no longer needed:
+
+```powershell
+python -m corpus_automation.schedules delete `
+    --id lab04-demo
+```
+
+Inspect Temporal workflows and schedules:
+
+```powershell
+temporal workflow list
+
+temporal schedule list
+```
+
+Schedules should be paused after completing a demonstration to avoid unnecessary report generation and LLM consumption.
+
+## 17. Test Corpus
+
+The Lab 04 fixtures are stored in:
+
+```text
+test_data/lab04/
+```
+
+### Initial Integration Fixtures
+
+| File | Topic |
+|---|---|
+| `initial_arrivals/workflow_recovery.md` | Durable workflow execution and recovery |
+| `initial_arrivals/hybrid_retrieval.md` | Hybrid information retrieval |
+| `corpus_growth/differential_privacy.md` | Differential privacy |
+
+### Final Demonstration Fixtures
+
+| File | Topic |
+|---|---|
+| `final_demo/distributed_consensus.md` | Distributed consensus and Raft |
+| `final_demo/retrieval_reranking.md` | Cross-encoder reranking and retrieval evaluation |
+| `final_demo/marine_bioacoustics.md` | Underwater acoustic monitoring |
+
+The marine bioacoustics document was introduced after the first scheduled report to demonstrate corpus growth and new-topic discovery.
+
+## 18. Reproducing the Demonstration
+
+The final recorded demonstration reused the existing Lab 03/04 corpus and infrastructure.
+
+The submitted workspace represents the final corpus, not the pre-demonstration state.
+
+For a new installation, use the Lab 03 corpus preparation and indexing instructions in `README_LAB03.md` before starting Lab 04 automation. Exact historical document identities and report hashes are not expected to be reproduced by an independent execution.
+
+When repeating the demonstration against the submitted final workspace, use fresh input paths and new test documents to avoid reprocessing existing arrivals.
+
+### 18.1 Add Two Documents Automatically
+
+Start the Temporal server, worker, and detector.
+
+Create an input directory:
+
+```powershell
+New-Item -ItemType Directory -Force `
+    workspace/input/lab04_demo | Out-Null
+```
+
+Copy the first two fixtures using temporary extensions:
+
+```powershell
+Copy-Item `
+    test_data/lab04/final_demo/distributed_consensus.md `
+    workspace/input/lab04_demo/distributed_consensus.tmp
+
+Move-Item `
+    workspace/input/lab04_demo/distributed_consensus.tmp `
+    workspace/input/lab04_demo/distributed_consensus.md
+
+Copy-Item `
+    test_data/lab04/final_demo/retrieval_reranking.md `
+    workspace/input/lab04_demo/retrieval_reranking.tmp
+
+Move-Item `
+    workspace/input/lab04_demo/retrieval_reranking.tmp `
+    workspace/input/lab04_demo/retrieval_reranking.md
+```
+
+Wait for the automatically submitted workflows to complete:
+
+```powershell
+temporal workflow list
+```
+
+Inspect the catalog:
+
+```powershell
+$catalog = Get-Content workspace/catalog.json `
+    -Raw -Encoding UTF8 | ConvertFrom-Json
+
+$catalog |
+    Where-Object {
+        $_.original_path -like "input/lab04_demo/*"
+    } |
+    Select-Object document_id, current_path, `
+        hierarchical_indexing_status
+```
+
+### 18.2 Verify Searchability
+
+Search the L2 index using a known control code:
+
+```powershell
+$body = @{
+    query = @{
+        match_phrase = @{
+            text = "LAB04-FINAL-CONSENSUS-01"
+        }
+    }
+} | ConvertTo-Json -Depth 10
+
+Invoke-RestMethod `
+    -Uri "http://localhost:9200/lab03_l2/_search" `
+    -Method Post `
+    -ContentType "application/json" `
+    -Body $body
+```
+
+Verify the returned document identity, path, fragment text, and source line range.
+
+The second fixture contains the control code:
+
+```text
+LAB04-FINAL-RERANKING-02
+```
+
+When repeating against an existing final corpus, restrict the query to the newly ingested document identity if the same control code is already present.
+
+### 18.3 Generate the First Scheduled Report
+
+Create the Temporal Schedule:
+
+```powershell
+python -m corpus_automation.schedules create `
+    --id lab04-demo `
+    --seconds 300 `
+    --tokens 600000
+```
+
+Wait for the first scheduled TopicWorkflow to complete.
+
+Pause the schedule:
+
+```powershell
+python -m corpus_automation.schedules pause `
+    --id lab04-demo
+```
+
+Inspect the report history:
+
+```powershell
+Get-Content workspace/topic_reports.json -Raw
+```
+
+Open the first report using its L0 `current_path` and record its SHA256 hash.
+
+### 18.4 Add a New Topic
+
+After the first report completes, add the marine bioacoustics fixture:
+
+```powershell
+Copy-Item `
+    test_data/lab04/final_demo/marine_bioacoustics.md `
+    workspace/input/lab04_demo/marine_bioacoustics.tmp
+
+Move-Item `
+    workspace/input/lab04_demo/marine_bioacoustics.tmp `
+    workspace/input/lab04_demo/marine_bioacoustics.md
+```
+
+Wait for automatic ingestion and verify the document's L0/L1/L2 records.
+
+For a repeated demonstration against a corpus already containing marine bioacoustics, select a genuinely new topic instead.
+
+### 18.5 Generate the Second Report and Interrupt the Worker
+
+Resume the schedule:
+
+```powershell
+python -m corpus_automation.schedules resume `
+    --id lab04-demo
+```
+
+Wait until the next TopicWorkflow starts and the worker reports nonzero analysis progress.
+
+Pause the schedule to prevent additional scheduled executions.
+
+Identify the correct Python worker process:
+
+```powershell
+Get-CimInstance Win32_Process |
+    Where-Object {
+        $_.CommandLine -match "corpus_automation\.worker"
+    } |
+    Select-Object ProcessId, ParentProcessId, CommandLine
+```
+
+Terminate only the identified worker process:
+
+```powershell
+Stop-Process -Id <WORKER_PID> -Force
+```
+
+Replace `<WORKER_PID>` with the actual worker process ID.
+
+Do not stop Elasticsearch or the Temporal server.
+
+Restart the worker:
+
+```powershell
+python -u -m corpus_automation.worker
+```
+
+Verify that:
+
+- The same workflow and run identities are retained.
+- The Activity attempt number increases.
+- The same persistent harness task is loaded.
+- Completed analysis progress is retained.
+- Accumulated token and tool usage is preserved.
+- The second report is eventually published.
+
+### 18.6 Verify Report History
+
+Check that the second report contains the newly introduced topic and supporting evidence.
+
+Verify that the first report remains unchanged by comparing its SHA256 hash with the recorded baseline.
+
+Inspect the report history and latest pointer.
+
+The final recorded demonstration also directly replayed the publication function and compared report identities, file hashes, catalog contents, history, and Elasticsearch counts.
+
+## 19. Final Demonstration Results
+
+The final demonstration was performed on December 16, 2026.
+
+It reused the existing corpus and introduced three new source documents and two new scheduled reports.
+
+### Corpus Growth
+
+| Stage | L0 documents | L1 records | L2 fragments |
+|---|---:|---:|---:|
+| Initial corpus | 55 | 55 | 317 |
+| After first two arrivals | 57 | 57 | 325 |
+| After first scheduled report | 58 | 58 | 377 |
+| After third arrival | 59 | 59 | 382 |
+| After second scheduled report | 60 | 60 | 429 |
+
+The final corpus contains 56 source documents and four generated reports, including two reports from the earlier integration demonstration.
+
+### Workflow Results
+
+| Workflow type | Completed |
 |---|---:|
-| Inherited documents | 18 |
-| Additional initial documents | 27 |
-| New-folder documents | 5 |
-| Final L0 documents | 50 |
-| Final L1 documents | 50 |
-| Final L2 fragments | 210 |
+| Automatic ingestion | 3 |
+| Scheduled topic analysis | 2 |
+| Total | 5 |
 
-The fixed demonstration manifest is stored in:
+All five workflows in the final demonstration completed.
 
-`test_data/lab03_manifest.json`
+### Report Coverage
 
-The manifest preserves document IDs, paths, titles, and source hashes.
+| Metric | First report | Second report |
+|---|---:|---:|
+| Frozen source scope | 55 | 56 |
+| Successfully analyzed | 54 | 55 |
+| Explicit omissions | 1 | 1 |
+| Coverage | 98.18% | 98.21% |
+| Report status | Partial | Partial |
 
-### 6.1 Reconstruct the Input Corpus
+Both reports explicitly identify the empty source document:
 
-For fresh ingestion, use a separate clean workspace or repository copy and separate empty Elasticsearch indices or an isolated Elasticsearch instance.
-
-Do not regenerate input files into the already organized active corpus.
-
-Restore the pre-ingestion Lab 03 branch snapshot. Commit `144305e` contains the initial fixtures and inherited catalog/data.
-
-Overlay the final source code without replacing the initial catalog and data.
-
-If the fixtures are missing, run:
-
-```powershell
-python scripts/generate_lab03_corpus.py
+```text
+data/misc/empty.txt
 ```
 
-The generator creates:
+The reports are marked partial rather than incorrectly claiming complete corpus coverage.
 
-- 27 initial input documents.
-- 5 additional new-folder input documents.
+### Topic Discovery
 
-It does not perform organization or indexing.
+The first report was published before the marine bioacoustics document arrived.
 
-The 18 inherited documents are included by the first ingestion command.
+The second report contains evidence related to:
 
-Keep the additional new-files folder separate until the second ingestion command.
+- Passive underwater acoustic monitoring.
+- Acoustic signal analysis using spectrograms.
+- Marine biodiversity estimation.
+- Environmental noise impact.
 
-### 6.2 Initial Ingestion
+The first report does not contain the new bioacoustics topic.
 
-```powershell
-python -u -m hierarchical_retrieval.ingest start --folder input/lab03_initial --include-existing
+Both original report hashes remained unchanged during final verification.
+
+## 20. Retry and Recovery Results
+
+### Automatic Ingestion Retry
+
+The distributed consensus ingestion encountered an actual LLM connection failure after document organization.
+
+Temporal retried the Activity.
+
+The resumed execution retained its harness task identity and continued indexing without repeating the completed organization stage.
+
+The document was successfully indexed with one L1 record and four L2 fragments.
+
+### First Scheduled Report Retry
+
+The first scheduled topic analysis encountered an LLM connection failure after reaching 53 of 55 source documents.
+
+The subsequent Activity attempt resumed the same durable analysis task.
+
+The report was published with coverage of 54 out of 55 documents.
+
+### Forced Worker Interruption
+
+During the second scheduled analysis, the worker process was forcibly terminated after reaching 11 of 56 documents.
+
+The Temporal server and Elasticsearch remained running.
+
+After restarting the worker:
+
+- The workflow identity remained unchanged.
+- The workflow run identity remained unchanged.
+- The Activity resumed on attempt 2.
+- The harness task identity remained unchanged.
+- Previously recorded analysis progress was retained.
+- Accumulated resource usage was retained.
+
+The second report was successfully published.
+
+### Resource Usage
+
+| Metric | First report | Second report |
+|---|---:|---:|
+| Configured token budget | 600,000 | 600,000 |
+| Recorded input tokens | 73,065 | 73,048 |
+| Recorded output tokens | 10,640 | 9,522 |
+| Total recorded input/output tokens | 83,705 | 82,570 |
+| Model calls | 55 | 56 |
+| Failed model calls | 1 | 1 |
+| Tool calls | 242 | 246 |
+
+These totals represent recorded input and output token usage. The harness also maintains estimates and reservations separately.
+
+No manual token-budget increase was required during the final demonstration.
+
+## 21. Report Identities
+
+### First Final-Demonstration Report
+
+Period:
+
+```text
+2026-12-16T20:30:00.102014+00:00
 ```
 
-Observed result:
+Document identity:
 
-- 45 documents.
-- 195 L2 fragments.
-
-### 6.3 Additional Folder Ingestion
-
-The separate ingestion-agent CLI accepts a folder parameter.
-
-```powershell
-python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new
+```text
+topic-report-ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b
 ```
 
-Observed result:
+SHA256:
 
-- 5 additional documents.
-- 15 additional L2 fragments.
-- Existing corpus preserved.
-- Final corpus: 50 documents and 210 L2 fragments.
-
-### 6.4 Idempotency Verification
-
-Repeat the same ingestion command:
-
-```powershell
-python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new
+```text
+f4ab6962ef122cb308b5994621e6482e68b716738905f9d61d170917c29716e4
 ```
 
-Observed result:
+### Second Final-Demonstration Report
 
-- Zero new index records.
-- Existing document IDs preserved.
-- Existing corpus counts unchanged.
+Period:
 
-### 6.5 Corpus Audit
-
-```powershell
-python -u -m hierarchical_retrieval.audit
+```text
+2026-12-16T20:40:00.081737+00:00
 ```
 
-Recorded final result:
+Document identity:
+
+```text
+topic-report-956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f
+```
+
+SHA256:
+
+```text
+a5984bafe03cfac8ccca710c9ef27d2221c7c68590a91554aac07fc809928abc
+```
+
+Both reports can be located through their L0 catalog entries.
+
+## 22. Corpus Audit
+
+Run:
+
+```powershell
+python -m hierarchical_retrieval.audit `
+    --manifest test_data/lab04_manifest.json
+```
+
+Final result:
 
 ```json
 {
   "ok": true,
-  "documents": 50,
-  "fragments": 210
+  "documents": 60,
+  "fragments": 429
 }
 ```
 
-The final corpus satisfies the assignment requirements of at least 40 documents and 200 L2 fragments.
+The manifest is stored in:
 
-## 7. Storage Schemas and Navigation
+```text
+test_data/lab04_manifest.json
+```
 
-### 7.1 Storage Schemas
+The final audit confirms consistency of the submitted corpus and hierarchical indexes in the demonstrated environment.
 
-| Level | Storage and fields |
+For a fresh Elasticsearch installation, the indexes must first be reconstructed using the existing hierarchical ingestion and indexing functionality. The manifest is verification data, not an Elasticsearch database dump.
+
+## 23. Automated Tests
+
+Run:
+
+```powershell
+python -m pytest -q
+```
+
+Final result:
+
+```text
+261 passed in 48.49s
+```
+
+Dependency verification:
+
+```powershell
+python -m pip check
+```
+
+Result:
+
+```text
+No broken requirements found.
+```
+
+The automated test suite covers the retained functionality from previous laboratories and the additional project implementation.
+
+The live Temporal demonstration complements the automated tests with actual workflow execution, LLM calls, Elasticsearch operations, Activity retries, and worker interruption.
+
+## 24. Execution Trace
+
+The main submission trace is:
+
+```text
+traces/lab04_submission_trace.txt
+```
+
+It consolidates the following terminal logs and verification outputs:
+
+| Section | Contents |
 |---|---|
-| L0 | Catalog: stable document ID, path, title, source hash, category, and L1 pointer via document ID |
-| L1 | `lab03_l1`: document_id, path, folder, content_hash, title, description, summary, structure, sections, embedding |
-| L2 | `lab03_l2`: document_id, path, folder, content_hash, title, fragment_id, section_id, text, start_line, end_line, page, embedding |
+| 1 | Controller commands and execution output |
+| 2 | Automatic file detector |
+| 3 | Original Temporal worker |
+| 4 | Restarted Temporal worker |
+| 5 | Final verification transcript |
+| 6 | Post-demonstration metadata correction |
+| 7 | Metadata reconciliation |
+| 8 | Report verification |
+| 9 | Corpus audit |
+| 10 | Automated tests |
+| 11 | Dependency verification |
 
-Elasticsearch mappings are strict.
+The trace retains original failures and recovery events.
 
-- IDs and paths use keyword fields.
-- Searchable text uses text fields.
-- Source positions use integer fields.
-- Embeddings use indexed dense vectors with cosine similarity.
+Each consolidated section includes source-file metadata and a SHA256 hash.
 
-See `hierarchical_retrieval/schema.py` for the executable Elasticsearch mappings.
+The terminal sessions ran concurrently, so some sections overlap in time and content.
 
-### 7.2 Navigation Tools
+The initial consolidated trace contained 2,730 lines and occupied 318,800 bytes.
 
-The retrieval interface supports:
+A credential-pattern scan returned zero potential matches. This scan is not an exhaustive security audit.
 
-| Tool | Purpose |
+## 25. Verification Summary
+
+| Requirement | Result |
 |---|---|
-| `corpus_list` | Enumerate documents and navigate from L0 |
-| `document_structure` | Inspect L1 summary and document structure |
-| `list_fragments` | Enumerate L2 fragments |
-| `read_fragment` | Open an original L2 fragment |
-| `read_source_range` | Read a specified original source line range |
-| `read_source_page` | Read original source content by page |
-| `search_fulltext` | Full-text retrieval at L1 or L2 |
-| `search_grep` | Literal matching at L1 or L2 |
-| `search_vector` | Semantic retrieval at L1 or L2 |
-
-The navigation relationship is:
-
-```text
-L0 corpus catalog
-    |
-    v
-L1 document structure and summary
-    |
-    v
-L2 original source fragments
-    |
-    v
-Original document and source positions
-```
-
-L1 summaries guide retrieval but do not replace original L2 evidence.
-
-### 7.3 Six Search Combinations
-
-| Search method | L1 | L2 |
-|---|---|---|
-| Full-text | Document titles, summaries, and structure | Original fragment text |
-| Grep | Literal matches in L1 content | Literal matches in original source text |
-| Vector | Semantic document retrieval | Semantic fragment retrieval |
-
-All six combinations were exercised in the live retrieval verification.
-
-### 7.4 Agent Tool Policy
-
-| Agent | Tool policy |
-|---|---|
-| Ingestion | Bounded inspect and organize/index actions using inherited organizer, catalog, skills, and MCP integration; stage-specific graph and deterministic validation |
-| Main | L0/L1/L2 navigation, all six search combinations, delegation, artifact access, and result paging |
-| Deep | Separate child context, all six search combinations, navigation, durable observation ledger, and bounded progress rounds |
-| Exhaustive | Controller-managed frozen L0/layout traversal, guarded original L2 reads, and explicitly requested complete non-ranked search enumeration; assessment child receives one original fragment and only `assess_fragment`; no vector/top-k candidate selection |
-
-## 8. Controlled Ingestion Recovery
-
-The ingestion agent supports persistent task recovery.
-
-To inspect a saved task:
-
-```powershell
-python -m hierarchical_retrieval.ingest status TASK_ID
-```
-
-To resume after stopping the previous worker:
-
-```powershell
-python -u -m hierarchical_retrieval.ingest resume TASK_ID --worker-stopped
-```
-
-Explicit resource-limit increases are supported through:
-
-- `--tokens`
-- `--steps`
-- `--tools`
-- `--runtime`
-
-Never resume a task while its previous worker is still active.
-
-### 8.1 Controlled Recovery Experiment
-
-The controlled recovery experiment used a separate clean worktree and an isolated Elasticsearch instance on port 9201.
-
-The main Elasticsearch instance remained on port 9200.
-
-Set `WORKSPACE` to the isolated workspace and `ELASTIC_URL` to `http://localhost:9201` before running the experiment.
-
-Use a fresh copy with the five new input files still present.
-
-Start ingestion with a small token budget:
-
-```powershell
-python -u -m hierarchical_retrieval.ingest start --folder input/lab03_new --tokens 12000
-```
-
-Inspect the saved task:
-
-```powershell
-python -m hierarchical_retrieval.ingest status TASK_ID
-```
-
-Resume the same task with an explicitly increased token budget:
-
-```powershell
-python -u -m hierarchical_retrieval.ingest resume TASK_ID --worker-stopped --tokens 100000
-```
-
-Observed results:
-
-- The first document was organized successfully.
-- Execution paused before indexing that document.
-- The task ID and first document ID were preserved.
-- Resume continued from the saved indexing stage.
-- All five documents were indexed.
-- The isolated instance contained 5 L1 records and 15 L2 records.
-- Previously completed organization was not repeated.
-
-Recorded task ID:
-
-`343a66e8f05346ad89eff6a9a0c94da2`
-
-Restore the original environment after this experiment.
-
-Do not delete the main indices or runtime checkpoints.
-
-## 9. Conversational CLI and Verification Scenarios
-
-Start the conversational main agent:
-
-```powershell
-python -u -m hierarchical_retrieval.chat start --tokens 300000
-```
-
-Enter each of the following prompts separately.
-
-### 9.1 Simple Question
-
-```text
-What does NEW-RECOVERY-01 describe? Find the exact control
-identifier and cite the original L2 fragment with its
-document ID, fragment ID and line range.
-```
-
-Expected behavior:
-
-- Retrieve the exact control identifier.
-- Navigate to original source text.
-- Provide a verified source reference.
-
-### 9.2 Conversational Follow-Up
-
-```text
-Which document contains that procedure, and what are the
-neighboring L2 fragments? Use the document we just
-investigated.
-```
-
-Expected behavior:
-
-- Preserve the previous conversation context.
-- Refer to the previously identified document.
-- Provide the relevant original source information.
-
-### 9.3 Deep-Search Delegation
-
-```text
-Delegate a deep-search investigation with two subquestions.
-For the first subquestion, use the exact query
-"RETRIEVAL-05" with L2 grep and full-text search across the
-entire corpus and the data/retrieval folder.
-For the second subquestion, use the exact query
-"combining lexical and semantic search" with L2 vector
-search across the same two scopes.
-Preserve both query strings verbatim in the delegated
-assignment. Verify representative original L2 fragments,
-compare the observed results, and finish the investigation
-once both subquestions have been answered.
-```
-
-Expected behavior:
-
-- Natural-language delegation from the main agent.
-- Separate deep-search context.
-- Two subquestions.
-- Multiple search rounds and scopes.
-- Original L2 evidence verification.
-- Grounded results returned to the main agent.
-
-### 9.4 Missing Evidence
-
-```text
-Find the exact identifier NONEXISTENT-CONTROL-999.
-If there is no supporting original evidence, explicitly
-report that it was not found. Do not invent a citation.
-```
-
-Expected behavior:
-
-- Report the absence of exact supporting source evidence.
-- Do not fabricate a document or fragment reference.
-
-### 9.5 Conversation Recovery
-
-Exit the CLI and resume the same conversation:
-
-```powershell
-python -u -m hierarchical_retrieval.chat resume TASK_ID --worker-stopped
-```
-
-The recorded recovery experiment preserved earlier conversation context and recalled the original `RETRIEVAL-05` evidence after restarting the process.
-
-## 10. Exhaustive Search and Persistent Recovery
-
-The exhaustive-search implementation verifies a complete finite scope without excluding documents or fragments based on ranked retrieval.
-
-### 10.1 Start a Partial Exhaustive Investigation
-
-```powershell
-python -u -m hierarchical_retrieval.chat start --tokens 100000
-```
-
-Enter the following tested prompt as one line:
-
-```text
-Call delegate_exhaustive with folder="data/recovery", fragment_budget=3, and the following assignment verbatim. Do not summarize, shorten, or rewrite the assignment. Assignment: Enumerate all pages of non-ranked L2 grep and L2 full-text search results for the exact query "Persist a cursor before resuming traversal." Use a search page size of 2. Then examine every L2 fragment in data/recovery without excluding any document or fragment based on search results. Report all verified matching evidence with document IDs, fragment IDs, inclusive line ranges, coverage, remaining fragments, and the next traversal cursor. Do not automatically resume.
-```
-
-The finite scope contains:
-
-- 5 documents.
-- 15 L2 fragments.
-- 5 expected matching fragments.
-
-Both non-ranked search methods enumerate all three result pages:
-
-| Page | Offset | Returned matches |
-|---|---:|---:|
-| 1 | 0 | 2 |
-| 2 | 2 | 2 |
-| 3 | 4 | 1 |
-
-Expected partial result:
-
-- 1 of 5 documents completely processed.
-- 3 of 15 fragments processed.
-- 1 verified matching fragment.
-- 12 remaining fragments.
-- Persistent next traversal cursor.
-- Partial status.
-
-Record the printed task ID and scan ID, then type `exit`.
-
-### 10.2 Resume the Exhaustive Investigation
-
-```powershell
-python -u -m hierarchical_retrieval.chat resume TASK_ID --worker-stopped --scan-id SCAN_ID --fragment-budget 12
-```
-
-Expected final result:
-
-- Resume from cursor 3.
-- Process the remaining 12 fragments.
-- Finish at cursor 15.
-- 5 of 5 documents completely processed.
-- 15 of 15 fragments processed.
-- All 5 expected matching fragments verified.
-- Zero remaining fragments.
-- Next cursor is null.
-- Complete exhaustive scan status.
-
-Previously completed fragment assessments and search pages are not repeated.
-
-Administrative recovery restores the exhaustive scan independently of the pending parent graph.
-
-A paused parent conversation status is distinct from a completed exhaustive scan status.
-
-### 10.3 Recorded Exhaustive Recovery Identifiers
-
-| Identifier | Value |
-|---|---|
-| Parent task ID | `d08de8924f1c453eb61e228f8aadee11` |
-| Scan ID | `de189190f3ce4bb1b0247d15a1f54ce9` |
-
-Both the partial and resumed runs used the same task ID, scan ID, and frozen scope.
-
-### 10.4 Final Coverage
-
-| Metric | Partial run | After resume |
-|---|---:|---:|
-| Completely processed documents | 1/5 | 5/5 |
-| Processed fragments | 3/15 | 15/15 |
-| Verified matching fragments | 1 | 5 |
-| Remaining fragments | 12 | 0 |
-| Fragment coverage | 20% | 100% |
-| Traversal cursor | 3 | 15 |
-
-The final exhaustive scan achieved complete coverage of the selected scope.
-
-## 11. Control Sources and Expected Results
-
-The frozen demonstration manifest is:
-
-`test_data/lab03_manifest.json`
-
-### 11.1 Exact Identifier Controls
-
-#### NEW-RECOVERY-01
-
-- Path: `data/recovery/new_recovery_01.md`
-- Document ID: `1f930e5c-32eb-4915-8875-ddaf44d9e0df`
-- Control identifier: lines 6–7.
-- Procedure: lines 3–5.
-
-#### RETRIEVAL-05
-
-- Path: `data/retrieval/retrieval_05.md`
-- Document ID: `092b60a0-128b-4db5-be62-50215fdbcce9`
-- Exact identifier fragment suffix: `:11-13`
-- Semantic evidence fragment suffix: `:5-7`
-
-The semantic evidence contains:
-
-> Combine lexical and semantic methods.
-
-#### NONEXISTENT-CONTROL-999
-
-No exact supporting source exists in the demonstration corpus.
-
-The expected result is an explicit statement of insufficient evidence without fabricated citations.
-
-### 11.2 Exhaustive Control Phrase
-
-The following phrase occurs on line 4 of each of the five recovery documents:
-
-> Persist a cursor before resuming traversal.
-
-Every expected matching fragment spans lines 3–5.
-
-| Recovery file under `data/recovery/` | Document ID | Expected fragment suffix |
-|---|---|---|
-| `new_recovery_01.md` | `1f930e5c-32eb-4915-8875-ddaf44d9e0df` | `:3-5` |
-| `new_recovery_02.md` | `10d2744c-8cc5-4f14-9168-32908335682e` | `:3-5` |
-| `new_recovery_03.md` | `07b35041-5216-413f-b4cc-e45373948293` | `:3-5` |
-| `new_recovery_04.md` | `4f165974-97fd-4aae-b71e-33e02763a0bc` | `:3-5` |
-| `new_recovery_05.md` | `69d99072-0f75-428b-ab76-dac992f97f4f` | `:3-5` |
-
-Full fragment IDs concatenate the document ID and fragment suffix.
-
-Both non-ranked search methods returned all five matches over three pages.
-
-The independent exhaustive traversal assessed all 15 fragments, including nonmatching headings and control sections.
-
-The final remainder was zero, and the next cursor was null.
-
-## 12. Automated and Live Verification
-
-### 12.1 Live Retrieval Verification
-
-```powershell
-python -u test_lab03_retrieval_live.py
-```
-
-The live verification exercises:
-
-- MCP tool discovery.
-- Complete L0 enumeration.
-- L1 document structure.
-- L2 fragment navigation.
-- Original source text verification.
-- Neighboring fragment navigation.
-- All six retrieval combinations.
-- Complete non-ranked grep pagination.
-- Complete non-ranked full-text pagination.
-- Final corpus consistency.
-
-Recorded result:
-
-```text
-ALL LIVE CHECKS PASSED
-```
-
-### 12.2 Automated Regression Tests
-
-```powershell
-python -m pytest tests/ -v --tb=short
-```
-
-The final recorded regression was executed using:
-
-```powershell
-python -m pytest tests/ -q
-```
-
-Recorded result:
-
-```text
-250 passed in 49.54s
-```
-
-The regression suite includes inherited Lab 01 and Lab 02 tests and additional Lab 03 tests covering:
-
-- Corpus coverage.
-- Complete search enumeration.
-- Deep-search grounded reports.
-- Exhaustive traversal control.
-- Ingestion scope handling.
-- Persistent recovery.
-- Resource limits and guardrails.
-
-### 12.3 Final Corpus Audit
-
-```powershell
-python -u -m hierarchical_retrieval.audit
-```
-
-Recorded result:
-
-```json
-{
-  "ok": true,
-  "documents": 50,
-  "fragments": 210
-}
-```
-
-## 13. Recorded Verification Results and Traces
-
-All trace paths below are relative to the `traces/` directory.
-
-Earlier ingestion and conversational traces predate the final exhaustive-only correction. The final exhaustive partial/resume pair uses unchanged corrected code.
-
-These experiments demonstrate functional behavior rather than comparative retrieval quality.
-
-| Scenario | Observed result | Trace filename |
-|---|---|---|
-| Initial ingestion | 45 documents, 195 L2 fragments | `lab03_initial_ingestion.txt` |
-| Additional folder | 5 documents, 15 fragments | `lab03_new_folder_ingestion.txt` |
-| Repeat unchanged | Zero new records | `lab03_idempotency.txt` |
-| Controlled ingestion pause | First document organized; token budget pause | `lab03_controlled_ingestion_start.txt` |
-| Controlled ingestion resume | All five documents indexed; same task and first document ID | `lab03_controlled_ingestion_resume.txt` |
-| Navigation and six retrieval combinations | Live checks passed | `lab03_retrieval_verification.txt` |
-| Simple answer, follow-up, deep delegation, absent identifier | Verified original evidence and both deep subquestions | `lab03_chat_20261214_212854_572129.txt` |
-| Conversation restart | Original RETRIEVAL-05 evidence recalled | `lab03_chat_20261214_194739_872448.txt` |
-| Final partial exhaustive | Six search pages, 3/15 fragments, one match | `lab03_chat_20261214_214027_744512.txt` |
-| Final resumed exhaustive | 15/15 fragments, five matches | `lab03_chat_20261214_214206_952600.txt` |
-| Final corpus audit | 50 documents, 210 fragments | `lab03_final_audit.txt` |
-| Final regression | 250 passed in 49.54 seconds | `lab03_final_tests.txt` |
-
-### 13.1 Technical Counters
-
-| Experiment | Input tokens | Output tokens | Total tokens | LLM calls | Tool calls | Compactions | Accounted seconds |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| New-folder ingestion | 15114 | 1708 | 16822 | 20 | 20 | 0 | 70.639 |
-| Idempotency | 7639 | 905 | 8544 | 10 | 10 | 0 | 18.312 |
-| Controlled ingestion pause | 2157 | 184 | 2341 | 3 | 3 | 0 | 2.126 |
-| Controlled ingestion resume (increment) | 13614 | 1572 | 15186 | 18 | 18 | 0 | 75.330 |
-| Controlled ingestion total | 15771 | 1756 | 17527 | 21 | 21 | 0 | 77.456 |
-| Final exhaustive partial (parent inclusive) | 5001 | 621 | 5622 | 4 | 13 | 0 | 21.390 |
-| Final exhaustive resume (increment) | 10112 | 1705 | 11817 | 12 | 24 | 0 | 33.344 |
-| Final exhaustive total | 15113 | 2326 | 17439 | 16 | 37 | 0 | 54.734 |
-
-The listed runs reported zero failed model/tool calls.
-
-Both controlled recovery pairs involve one process restart.
-
-The exhaustive recovery pair preserves:
-
-- Task ID: `d08de8924f1c453eb61e228f8aadee11`
-- Scan ID: `de189190f3ce4bb1b0247d15a1f54ce9`
-
-The controlled ingestion task ID is:
-
-`343a66e8f05346ad89eff6a9a0c94da2`
-
-Runtime values represent harness-accounted elapsed time, not an independent performance benchmark.
-
-The reported counters are functional and technical indicators. Recall@k, precision/recall, comparative index evaluation, and answer-quality benchmarks are outside the scope of this lab.
-
-## 14. Assessment Requirements Mapping
-
-| Assessment component | Implementation and evidence |
-|---|---|
-| Agentic ingestion and reuse of Labs 01–02 | Separate ingestion CLI, inherited organizer/catalog/skills/MCP, durable harness, initial and additional-folder ingestion, idempotency, controlled recovery |
-| Own L0/L1/L2 organization and navigation | Catalog, hierarchical schemas, complete source fragments, stable IDs, source hashes, and live navigation verification |
-| Six search combinations | Full-text, grep, and vector search at L1 and L2, verified through live retrieval checks |
-| Main agent and deep-search delegation | Conversational CLI, natural-language assignments, separate child context, multiple search rounds, verified L2 evidence, and missing-evidence handling |
-| Exhaustive traversal and recovery | Frozen scope, complete pagination, independent traversal queue, durable visited registry, partial execution, and complete resumed traversal |
-| Documentation, test data, and traces | README, pinned dependencies, manifest, corpus generator, organized corpus, control facts, recorded traces, and reproduction commands |
-
-The controller-managed exhaustive architecture and other qualifications are described in the limitations section below.
-
-## 15. Limitations
-
-- Delegation is blocking, not nonblocking. Main-agent paraphrasing can omit requested search operations. The tested verbatim assignment avoids this in the recorded run, but arbitrary-prompt fidelity is not guaranteed.
-
-- The final exhaustive design deliberately moves navigation and enumeration into the controller. It does not expose interactive L0/L1 navigation tools directly to the assessment child. This is a departure from the literal exhaustive-agent tool-set wording. Complete source traversal and explicitly requested L2 enumeration are demonstrated.
-
-- Explicit quoted exact queries are handled deterministically. Semantic judgments depend on the LLM. General arbitrary L1 or semantic search enumeration by the exhaustive child is not demonstrated.
-
-- The exhaustive registry counts matching fragments rather than multiple occurrences within one fragment. The control corpus has one occurrence per matching fragment.
-
-- Deep investigations can terminate incomplete at bounded progress or usage limits. Grounded reports preserve observed results and verified source references, but semantic conclusions still require review.
-
-- Controlled ingestion recovery demonstrates a pause between organization and indexing, not interruption during a remote write. Exactly-once remote effects, concurrent workers, and arbitrary pending-parent checkpoint replay are not guaranteed.
-
-- The controlled ingestion recovery experiment used isolated document IDs distinct from the main demonstration manifest.
-
-- Earlier development experiments involved corrections. The final exhaustive recovery pair and final regression/audit were run after the latest traversal correction. Earlier successful retrieval and ingestion traces are retained as evidence for their respective components.
-
-- Reproducing the initial ingestion scenario requires reconstructing the separate input folders from the corpus generator and earlier Git snapshot. Duplicate source files are intentionally not retained inside the active organized input directory.
-
-## 16. Submission and Reproducibility
-
-The repository includes:
-
-- Final Lab 03 source code.
-- Inherited Lab 01 organizer and MCP integration.
-- Inherited Lab 02 durable agent harness.
-- Role-specific prompts and inherited skills.
-- Pinned Python dependencies.
-- Pinned embedding-model configuration.
-- L0/L1/L2 and Elasticsearch schemas.
-- Final organized corpus files.
-- Fixed demonstration manifest.
-- Corpus generator.
-- Expected control facts and source references.
-- Automated regression tests.
-- Live retrieval verification.
-- Recorded functional verification traces.
-- Controlled ingestion recovery evidence.
-- Controlled exhaustive recovery evidence.
-- Setup and reproduction instructions.
-- Documented architectural limitations.
-
-The clean snapshot and generator reconstruct the separate input folders. Duplicate input files should not be copied into the active organized corpus.
-
-All 12 listed submission trace filenames were verified against the repository before submission.
-
-Original trace contents are retained. Local development traces, credentials, local `.env` files, runtime databases, caches, and Elasticsearch volumes are excluded from submission.
-
-No separate implementation report or comparative retrieval-quality study is required.
-
-## 17. Final Verification Summary
-
-| Metric | Final recorded result |
-|---|---:|
-| L0 documents | 50 |
-| L1 documents | 50 |
-| L2 fragments | 210 |
-| Search combinations verified | 6/6 |
-| Automated regression tests passed | 250/250 |
-| Additional documents ingested | 5/5 |
-| New records on repeated ingestion | 0 |
-| Exhaustive scope documents processed | 5/5 |
-| Exhaustive scope fragments processed | 15/15 |
-| Expected matching fragments found | 5/5 |
-| Exhaustive fragment coverage | 100% |
-| Remaining exhaustive fragments | 0 |
-| Selected submission traces | 12 |
-
-The final implementation demonstrates hierarchical corpus ingestion, hybrid retrieval, conversational answering, natural-language delegation, grounded source evidence, and persistent exhaustive traversal using the inherited agent infrastructure from Labs 01 and 02.
+| Automatic document detection | PASS |
+| Automatic Temporal ingestion | PASS |
+| Document organization | PASS |
+| L0/L1/L2 indexing | PASS |
+| Searchability of new documents | PASS |
+| Duplicate workflow rejection | PASS |
+| Real Temporal Schedule | PASS |
+| Two scheduled reports | PASS |
+| Frozen analysis scope | PASS |
+| New-topic discovery | PASS |
+| Source-grounded evidence | PASS |
+| Explicit omissions | PASS |
+| Previous report preservation | PASS |
+| Report history and latest pointer | PASS |
+| Activity failure and retry | PASS |
+| Forced worker interruption and recovery | PASS |
+| Persistent harness progress | PASS |
+| Persistent resource accounting | PASS |
+| Publication replay | PASS |
+| Final corpus consistency | PASS |
+| Automated regression tests | 261/261 |
+| Local document content hashes | 60/60 PASS |
+| Git-staged document content hashes | 60/60 PASS |
+| Git line-ending preservation | PASS |
+| Implementation whitespace verification | PASS |
+
+The `.gitattributes` configuration preserves the exact bytes
+of corpus documents and execution traces, preventing Git
+line-ending conversion from invalidating recorded content hashes.
+
+The duplicate-rejection check used a controlled resubmission of the same deterministic workflow identities.
+
+The publication-replay check directly invoked the publication operation and verified that the stored results remained unchanged.
+
+## 26. Supplementary Execution Evidence
+
+- `traces/lab04_publication_idempotency.txt`: publication
+  replay verification from the December 14 demonstration.
+- `traces/lab04_duplicate_rejection.txt`: supplementary
+  duplicate-rejection verification using the three completed
+  ingestion workflow identities from the final demonstration.
+
+These files supplement the main consolidated submission trace
+and are separate from its original execution timeline.
+
+## 27. Limitations and Verification Notes
+
+- The final demonstration reused an existing corpus rather than an empty installation.
+- Both final reports have partial coverage because one source document is empty.
+- Topic labels are generated by an LLM and may exhibit semantic overlap or imperfect grouping, even when their supporting quotations are valid.
+- The forced worker interruption in the final demonstration occurred during topic analysis. Ingestion recovery was demonstrated through an actual Activity failure and retry.
+- Duplicate workflow rejection was tested through controlled workflow resubmission rather than a second physical file arrival.
+- The original duplicate-rejection and publication-replay execution outputs were not reliably captured by PowerShell transcription.
+- Hierarchical indexing metadata was corrected after the functional demonstration. The corrected implementation passed all 261 automated tests, and existing metadata was reconciled after a successful corpus audit.
+- File stability detection is heuristic. Temporary-file creation followed by atomic rename is recommended.
+- Document replacement and deletion synchronization are not implemented as part of this laboratory.
+- The Temporal development server and unsecured local Elasticsearch configuration are intended for laboratory use rather than production deployment.
+
+## 28. Conclusion
+
+Lab 04 integrates durable Temporal orchestration with the existing LLM-based document organization, agent harness, and hierarchical retrieval architecture.
+
+The system automatically processes new documents, maintains searchable hierarchical indexes, generates periodic evidence-grounded topic reports, and preserves report history.
+
+The final demonstration verifies automatic ingestion, scheduled analysis, corpus growth, Activity retry, worker recovery, persistent resource accounting, and report preservation.
+
+The final corpus contains 60 indexed documents and 429 L2 fragments, with all 261 automated tests passing.
+
+The implementation demonstrates how existing LLM-based agents can be extended with durable workflow orchestration without replacing their established tool, retrieval, and execution-harness architecture.

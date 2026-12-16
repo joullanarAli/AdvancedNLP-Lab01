@@ -10,7 +10,8 @@
     "content_hash": "2fbd29d8c1b0440c4380ad5ad76a82f8b1b1424ef5f0a6d47a94f46a4b8b81b2",
     "classification_confidence": "high",
     "classification_reason": "Explains IR evaluation metrics (MAP, nDCG, MRR) — academic study material.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "ee2ff61d-418c-4b8d-9e0e-0582c4f7bcfb",
@@ -23,7 +24,8 @@
     "content_hash": "f31f511f22cd6ecc575c77ad7ac7bf2f5019fcf5d7ba1b0d04f35aaea6aac510",
     "classification_confidence": "high",
     "classification_reason": "Lecture content on relevance ranking with TF-IDF/BM25 and precision/recall trade-off.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "a679c222-4388-48f0-8e0c-42c39b1a0f44",
@@ -36,7 +38,8 @@
     "content_hash": "89e13e3846c339cb970b6dc5cfc5bcb439edaa851f51773a1adc485b4b51d99a",
     "classification_confidence": "high",
     "classification_reason": "Long IR lecture on TF-IDF weighting and cosine similarity for ranking.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "8e8775ce-767f-4a55-a31a-4aea6c10a770",
@@ -51,7 +54,8 @@
     "classification_reason": "User explicitly requested reclassification to misc and relocation to data/misc/search_notes.md; content is IR study notes (inverted index, BM25), but the destination was requested by the user.",
     "last_indexing_error": "",
     "elasticsearch_sync_status": "synced",
-    "elasticsearch_sync_error": ""
+    "elasticsearch_sync_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "a66d0a5b-c0c2-41a1-8df2-64d5513c9e3b",
@@ -64,7 +68,8 @@
     "content_hash": "b4bef78d0cd4afd8c695e5ff7e8f4c98b3e7487f1f60c8e5868d649e8471b0c4",
     "classification_confidence": "high",
     "classification_reason": "Week 1 study notes on search basics and inverted index.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "26de47c0-854f-4fd3-a76b-481bbc8005bd",
@@ -76,7 +81,8 @@
     "category": "misc",
     "content_hash": "942cd79b18599a6b55df0102f97bf076edfaf8607eb136557948792987a179a9",
     "classification_confidence": "low",
-    "classification_reason": "Mixes course content (BM25, nDCG) with project planning (deadlines, owner Alice); no dominant purpose, so misc."
+    "classification_reason": "Mixes course content (BM25, nDCG) with project planning (deadlines, owner Alice); no dominant purpose, so misc.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "930d474a-6b34-4272-8ae0-c2765515336e",
@@ -88,7 +94,8 @@
     "category": "misc",
     "content_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "classification_confidence": "low",
-    "classification_reason": "Empty file with no content to classify; per policy, empty documents go to misc."
+    "classification_reason": "Empty file with no content to classify; per policy, empty documents go to misc.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "e06dd254-79be-48b9-91ab-8cc6356111e9",
@@ -100,7 +107,8 @@
     "category": "instructions",
     "content_hash": "79ee1c025d1062f3e8fd81e3084d5fabfe6118a1a11f56a868dfea35a70e2c45",
     "classification_confidence": "high",
-    "classification_reason": "Step-by-step setup procedure: install docker, run ES single node, pin deps."
+    "classification_reason": "Step-by-step setup procedure: install docker, run ES single node, pin deps.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "58714291-406b-450f-99e9-476bc69daf53",
@@ -112,7 +120,8 @@
     "category": "instructions",
     "content_hash": "f75377bd727aad6c440310864041438d8787bb3535f8eca0138d99a90eaf65a8",
     "classification_confidence": "high",
-    "classification_reason": "Tool usage instructions listing available commands and workspace path constraints."
+    "classification_reason": "Tool usage instructions listing available commands and workspace path constraints.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "90922640-12b8-4eb0-ab60-8985adb8c26a",
@@ -124,7 +133,8 @@
     "category": "courses",
     "content_hash": "00d70762355b6f611a238b2754ee0df0646ca94802c41d666f0e531e95850e89",
     "classification_confidence": "medium",
-    "classification_reason": "Notes explaining IR concepts (indexes, BM25) — academic content despite the \"archived\" label and original folder."
+    "classification_reason": "Notes explaining IR concepts (indexes, BM25) — academic content despite the \"archived\" label and original folder.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "05924415-c55a-43a1-a3df-266759d210f9",
@@ -136,7 +146,8 @@
     "category": "misc",
     "content_hash": "7a6b756ed7d08444ea1a7a4654d7b9953f2d6ac51f119c7cc326542df5b07882",
     "classification_confidence": "low",
-    "classification_reason": "Generic \"scratch notes\" fragment with no clear primary purpose."
+    "classification_reason": "Generic \"scratch notes\" fragment with no clear primary purpose.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "d41c6f87-de3b-4abb-8520-b354ab4b042f",
@@ -148,7 +159,8 @@
     "category": "courses",
     "content_hash": "53b4eef60408be654ab4bae4325f1a1ab6bf8488665fe112ca69ed2866e90911",
     "classification_confidence": "medium",
-    "classification_reason": "Stale Week 1 study notes on BM25 — study material despite being outdated; renamed weekly_v2.md to avoid colliding with data/courses/weekly.md."
+    "classification_reason": "Stale Week 1 study notes on BM25 — study material despite being outdated; renamed weekly_v2.md to avoid colliding with data/courses/weekly.md.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "d726eb36-c02c-40af-b69b-15d3dcb6a818",
@@ -160,7 +172,8 @@
     "category": "projects",
     "content_hash": "c7ddfe4280954d87b544c1862bdae1053c112c88433eb356a0715bd4f9a8375c",
     "classification_confidence": "high",
-    "classification_reason": "Project meeting notes recording the decision to use Elasticsearch 8.17 with owner Alice."
+    "classification_reason": "Project meeting notes recording the decision to use Elasticsearch 8.17 with owner Alice.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "8201969e-d64d-4d0f-828f-4232475494d9",
@@ -173,7 +186,8 @@
     "content_hash": "b894f4c9419e97d907b09230a30f0359ec3af8844a022303bebf53127f5c3d48",
     "classification_confidence": "high",
     "classification_reason": "Academic deep dive on BM25 term-frequency saturation and inverted index posting lists; educational content, not project-specific, despite sitting in input/projects.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "d2289e98-54fd-4251-8b37-d695b909c532",
@@ -185,7 +199,8 @@
     "category": "projects",
     "content_hash": "6f71e74bbc2dfffd4049a06835383bdeda217b9ad5faf79e95e843de3a472103",
     "classification_confidence": "high",
-    "classification_reason": "Project proposal for a navigational search UI with Python/Elasticsearch/FastAPI stack."
+    "classification_reason": "Project proposal for a navigational search UI with Python/Elasticsearch/FastAPI stack.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "92cba26b-e474-47b2-93c8-d368e76dac18",
@@ -197,7 +212,8 @@
     "category": "projects",
     "content_hash": "2d6b4bf35b4ca344cb0907f0d25996ad3ff2f2d87531ed168fc53d627b833f30",
     "classification_confidence": "high",
-    "classification_reason": ""
+    "classification_reason": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "2102c249-e21f-4e53-9a3b-e9835c427e99",
@@ -212,7 +228,8 @@
     "classification_reason": "Content is a neural networks lecture covering deep learning architectures (CNNs, RNNs, Transformers) and model evaluation metrics — educational course material, so it belongs in courses.",
     "last_indexing_error": "",
     "elasticsearch_sync_status": "synced",
-    "elasticsearch_sync_error": ""
+    "elasticsearch_sync_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "bcacb08c-6909-4f80-b8ea-2535619483c7",
@@ -225,7 +242,8 @@
     "content_hash": "952f9a60a63f45d2bc32449bc5f6f5082e2b48ca4d301a604e0989e37fca37c6",
     "classification_confidence": "high",
     "classification_reason": "Project meeting notes for a recommendation system project: collaborative filtering, Python/PostgreSQL stack, owner Alice, next meeting date.",
-    "last_indexing_error": ""
+    "last_indexing_error": "",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "9fb39871-9f3a-4fb7-96d0-ec423d0527c5",
@@ -237,7 +255,8 @@
     "category": "agents",
     "content_hash": "23e3dd685e9adba4f9dcbde681850e9bece10e78a976adbf35330ab84c94f189",
     "classification_confidence": "high",
-    "classification_reason": "The note describes agent delegation, assigning natural-language tasks to specialist subagents, subtask budget limits, and records the AGENTS-01 control identifier."
+    "classification_reason": "The note describes agent delegation, assigning natural-language tasks to specialist subagents, subtask budget limits, and records the AGENTS-01 control identifier.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "c3b487fb-38ea-4ba1-9e9a-bdd7ed9e35eb",
@@ -249,7 +268,8 @@
     "category": "agents",
     "content_hash": "b56f7cbde4c0dd5631b0d2572e9038c457e44587d0d21210bb20a7296d24be1d",
     "classification_confidence": "high",
-    "classification_reason": "The note describes the compaction mechanism (preserving useful facts while reducing active context), its detail-loss limitation, and carries control code AGENTS-02."
+    "classification_reason": "The note describes the compaction mechanism (preserving useful facts while reducing active context), its detail-loss limitation, and carries control code AGENTS-02.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "c7ebdc42-3a52-4a44-bbc9-8b6bc1728acb",
@@ -261,7 +281,8 @@
     "category": "agents",
     "content_hash": "38294056c9af79ba037bb0381914925c6c6359bc3a876d112eb61ca524a510e3",
     "classification_confidence": "high",
-    "classification_reason": "The note is about guardrails: checking constraints before executing actions and their enforcement limits, with control code AGENTS-03."
+    "classification_reason": "The note is about guardrails: checking constraints before executing actions and their enforcement limits, with control code AGENTS-03.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "98b5a7e7-ae45-4c79-b1f4-b2c54e6c2c2c",
@@ -273,7 +294,8 @@
     "category": "agents",
     "content_hash": "6ecf37028acd2c6062659d8b78fcba9c6005c72d4424546c2554cf6ccdbd7dc9",
     "classification_confidence": "high",
-    "classification_reason": "Note describes tool calling: exposing typed actions to the model and validating invalid arguments, with control code AGENTS-04."
+    "classification_reason": "Note describes tool calling: exposing typed actions to the model and validating invalid arguments, with control code AGENTS-04.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "c7f9dc66-9d56-4d7c-9a9f-035ddd679281",
@@ -285,7 +307,8 @@
     "category": "retrieval",
     "content_hash": "4e7a3528461aad017edf2f3dc92730e8f33473f5f3585e69ea30bb2ca86cfcf2",
     "classification_confidence": "high",
-    "classification_reason": "Note describes BM25 lexical ranking with term frequency saturation and its paraphrase weakness (control RETRIEVAL-01)."
+    "classification_reason": "Note describes BM25 lexical ranking with term frequency saturation and its paraphrase weakness (control RETRIEVAL-01).",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "6f119605-d3a7-4dae-a8ba-174d19b4655a",
@@ -297,7 +320,8 @@
     "category": "agents",
     "content_hash": "4676846140e98b99751624f5aae3f8c1f88b1738996d77affc8d16aa6e5f35c2",
     "classification_confidence": "high",
-    "classification_reason": "The content describes evidence storage, source references, and verification controls for an agent system (control code AGENTS-05)."
+    "classification_reason": "The content describes evidence storage, source references, and verification controls for an agent system (control code AGENTS-05).",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "b284015e-1419-4a4c-b634-67d2d4577c37",
@@ -309,7 +333,8 @@
     "category": "agents",
     "content_hash": "4286517cbc904d0cb7968cbbeefeb5d8d7e080102082ed14905263faf757167e",
     "classification_confidence": "high",
-    "classification_reason": "The content describes cancellation semantics for an agent system (control code AGENTS-06): stopping new actions on a cancellation signal while in-flight work may not stop immediately."
+    "classification_reason": "The content describes cancellation semantics for an agent system (control code AGENTS-06): stopping new actions on a cancellation signal while in-flight work may not stop immediately.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "465bb082-b35b-4420-9a9c-44c2ddb22669",
@@ -321,7 +346,8 @@
     "category": "agents",
     "content_hash": "e2c2419c223ad8a7d0ca1198d9355345ae7ce41f3aa0158dd4ec5c0ba83f2b11",
     "classification_confidence": "high",
-    "classification_reason": "The content describes resource budgeting for agent calls (control code AGENTS-07): reserving resources before a call, with provider usage potentially differing from estimates."
+    "classification_reason": "The content describes resource budgeting for agent calls (control code AGENTS-07): reserving resources before a call, with provider usage potentially differing from estimates.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "59ddd551-45f8-41e9-b7ca-c4aa1424f5f3",
@@ -333,7 +359,8 @@
     "category": "agents",
     "content_hash": "55d5f321bb7e5cce2ff78bb071697014a41d7181cf49e707f9cea87b1a64fe45",
     "classification_confidence": "high",
-    "classification_reason": "The content describes planning for agent systems (control code AGENTS-08): decomposing a goal into smaller tasks, with plans potentially becoming stale."
+    "classification_reason": "The content describes planning for agent systems (control code AGENTS-08): decomposing a goal into smaller tasks, with plans potentially becoming stale.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "e3b6e25f-d630-49a3-af85-bb871d5fba3b",
@@ -345,7 +372,8 @@
     "category": "agents",
     "content_hash": "97067ae6867c85363d1526e306008e5512f56139b970f6d47dc7307d71c2378c",
     "classification_confidence": "high",
-    "classification_reason": "The content describes verification in agent systems (control code AGENTS-09): checking completion against explicit conditions, and that model confidence is not a coverage proof."
+    "classification_reason": "The content describes verification in agent systems (control code AGENTS-09): checking completion against explicit conditions, and that model confidence is not a coverage proof.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "da2e4c80-c5f1-4a27-b5e3-286dee483bce",
@@ -357,7 +385,8 @@
     "category": "retrieval",
     "content_hash": "85e51166991d6b6e11cdc5d5e31d81cc8ef0572016c273648ef0bdf9ab348c90",
     "classification_confidence": "high",
-    "classification_reason": "Content is a technical note about dense retrieval and semantic vector comparison, matching the retrieval topic."
+    "classification_reason": "Content is a technical note about dense retrieval and semantic vector comparison, matching the retrieval topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "44aa67b1-283c-4bd3-8c91-b3ba2b11cf3f",
@@ -369,7 +398,8 @@
     "category": "retrieval",
     "content_hash": "6dd1de3fd6c149f66138e8a0a62910497aa41ba8845b46f0a7d544250c8df39a",
     "classification_confidence": "high",
-    "classification_reason": "Content describes grep as a literal text matching retrieval method, matching the retrieval topic."
+    "classification_reason": "Content describes grep as a literal text matching retrieval method, matching the retrieval topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "1af3ea31-233f-4d1a-86dd-5c0c77e0be22",
@@ -381,7 +411,8 @@
     "category": "retrieval",
     "content_hash": "8e150c99da69084ae0c0c8efc30c060fbce5bc32181ac938820a19021fbd44ac",
     "classification_confidence": "high",
-    "classification_reason": "Content describes pagination for continuing through stable result order, a retrieval result-handling topic."
+    "classification_reason": "Content describes pagination for continuing through stable result order, a retrieval result-handling topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "092b60a0-128b-4db5-be62-50215fdbcce9",
@@ -393,7 +424,8 @@
     "category": "retrieval",
     "content_hash": "2bf373a5d47d68d7d9e03c10f548739ece7d3b821ffe57720cb13f153a03ec0c",
     "classification_confidence": "high",
-    "classification_reason": "Content describes hybrid search combining lexical and semantic retrieval methods."
+    "classification_reason": "Content describes hybrid search combining lexical and semantic retrieval methods.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "a1081b3b-95c0-45b2-91cf-0c34ee7196e0",
@@ -405,7 +437,8 @@
     "category": "retrieval",
     "content_hash": "371e2298284d21d25e0570faf7dd6fffc2c5c6919e2ad71734c3488771772904",
     "classification_confidence": "high",
-    "classification_reason": "Content describes chunking sources into addressable parts for retrieval."
+    "classification_reason": "Content describes chunking sources into addressable parts for retrieval.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "6297a305-48f5-40b3-85e3-180683ca317f",
@@ -417,7 +450,8 @@
     "category": "storage",
     "content_hash": "9f2e0ea1075f3f753c12c17d359bde729aa9bc5a42b49ecee327984e5584afe5",
     "classification_confidence": "high",
-    "classification_reason": "Content describes recovery of durable state after interruption, a storage topic."
+    "classification_reason": "Content describes recovery of durable state after interruption, a storage topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "b70d9933-7834-4256-9bdc-5045ee6c09e8",
@@ -429,7 +463,8 @@
     "category": "retrieval",
     "content_hash": "1e859309f73247fc125b34f36dd4afc0c5473f4a5880c6ffa66a860d040a2186",
     "classification_confidence": "high",
-    "classification_reason": "Document describes provenance, linking claims to source positions, and verification of source evidence — a retrieval mechanism."
+    "classification_reason": "Document describes provenance, linking claims to source positions, and verification of source evidence — a retrieval mechanism.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "11bf8072-e852-4198-9a11-86415744919d",
@@ -441,7 +476,8 @@
     "category": "retrieval",
     "content_hash": "639219b434e3158414377095e7466126f7b16b3a33f22b8b4da7860968926b12",
     "classification_confidence": "high",
-    "classification_reason": "Document describes evaluation, comparing systems on identical judgments — a retrieval/evaluation mechanism."
+    "classification_reason": "Document describes evaluation, comparing systems on identical judgments — a retrieval/evaluation mechanism.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "92469e02-6c37-42e7-97e7-f7410dbfd951",
@@ -453,7 +489,8 @@
     "category": "navigation",
     "content_hash": "45559127dd3e9405de614d2543e025c6a6e26113bf60fb603e3781e8ba421027",
     "classification_confidence": "high",
-    "classification_reason": "The document is titled \"Navigation\" and discusses how a system using navigation should record operations and outcomes, making navigation the clear content topic."
+    "classification_reason": "The document is titled \"Navigation\" and discusses how a system using navigation should record operations and outcomes, making navigation the clear content topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "8f496d58-1002-4ca0-a381-a31771fb9b1a",
@@ -465,7 +502,8 @@
     "category": "write-ahead-logging",
     "content_hash": "cfe3d54c1cf39b16a388e9fa6d068f2a39bf17f555b6f08a565c1e43dd69d021",
     "classification_confidence": "high",
-    "classification_reason": "The document is a synthetic course note on write-ahead logging, covering its mechanism, a replay limitation, control code STORAGE-01, and verification guidance."
+    "classification_reason": "The document is a synthetic course note on write-ahead logging, covering its mechanism, a replay limitation, control code STORAGE-01, and verification guidance.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "8d50972e-d957-4d1a-844b-bfba1a8c5002",
@@ -477,7 +515,8 @@
     "category": "storage",
     "content_hash": "d6cba6a749c07633490050d2c3649d57acb60a54e141deb7bc2d9090de63e5de",
     "classification_confidence": "high",
-    "classification_reason": "The document is a course note about storage snapshots, discussing the snapshot mechanism, limitations, and verification. It is explicitly tagged with control code STORAGE-02 and includes a STORAGE-AUDIT marker, placing it firmly in the storage topic."
+    "classification_reason": "The document is a course note about storage snapshots, discussing the snapshot mechanism, limitations, and verification. It is explicitly tagged with control code STORAGE-02 and includes a STORAGE-AUDIT marker, placing it firmly in the storage topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "b9699c6a-8fc4-4dcb-9546-ea98d8ffb129",
@@ -489,7 +528,8 @@
     "category": "storage",
     "content_hash": "47b433c2cd7731549fa50f5454cf161bd6b9b90bd62bdc6aad73a38b9a5689f6",
     "classification_confidence": "high",
-    "classification_reason": "The document is a synthetic course note about idempotency in storage systems, including mechanism, limitations, control code STORAGE-03, and verification guidance."
+    "classification_reason": "The document is a synthetic course note about idempotency in storage systems, including mechanism, limitations, control code STORAGE-03, and verification guidance.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "ac9b39dc-ecee-4641-a37f-83fd4f507175",
@@ -501,7 +541,8 @@
     "category": "storage",
     "content_hash": "abd7574bebf227fc28a6cf6deb429f968b741371f754b088128a3be6cd0535e4",
     "classification_confidence": "high",
-    "classification_reason": "The document is a course note titled \"Checkpointing\" (Control code STORAGE-04) describing the mechanism, limitation, example, and verification of checkpointing for progress persistence and resume. It is a storage-topic note, so it is filed under data/storage/checkpointing/ with the original filename preserved."
+    "classification_reason": "The document is a course note titled \"Checkpointing\" (Control code STORAGE-04) describing the mechanism, limitation, example, and verification of checkpointing for progress persistence and resume. It is a storage-topic note, so it is filed under data/storage/checkpointing/ with the original filename preserved.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "13dc0e47-0975-4925-af1c-cacc4eaa6190",
@@ -513,7 +554,8 @@
     "category": "storage",
     "content_hash": "744470ec9456173f4c4d06150863012c7f07aa9c09cac8777503ccd40b49dfd9",
     "classification_confidence": "high",
-    "classification_reason": "The document is a course note on database transactions (atomic commits, cross-service coordination), tagged with control code STORAGE-05, so it belongs in a storage topic."
+    "classification_reason": "The document is a course note on database transactions (atomic commits, cross-service coordination), tagged with control code STORAGE-05, so it belongs in a storage topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "a47bc38d-7cdc-466a-876f-0b97025062d5",
@@ -525,7 +567,8 @@
     "category": "storage",
     "content_hash": "6a7557a98ff80936c0152ddefcd0d4f49f20c0ffb3f8ccf07407cb69d575c301",
     "classification_confidence": "high",
-    "classification_reason": "Document is a course note on event sourcing (a storage/persistence technique): it covers the mechanism of reconstructing state from recorded events and the replay cost limitation, so it belongs under the storage topic."
+    "classification_reason": "Document is a course note on event sourcing (a storage/persistence technique): it covers the mechanism of reconstructing state from recorded events and the replay cost limitation, so it belongs under the storage topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "5a95f377-193b-4889-9926-ab9b9b855e6c",
@@ -537,7 +580,8 @@
     "category": "concurrency",
     "content_hash": "7e6d21c8d0787758c32897af6696e846f14e52827be1d6d4ecda78e2ed45d1ed",
     "classification_confidence": "high",
-    "classification_reason": "The note is titled \"Concurrency\" and describes version checks, stale-write rejection, and conflict reconciliation, so the content-dependent topic is concurrency."
+    "classification_reason": "The note is titled \"Concurrency\" and describes version checks, stale-write rejection, and conflict reconciliation, so the content-dependent topic is concurrency.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "aa79fa88-4a09-4660-a1d3-3e64579f0568",
@@ -549,7 +593,8 @@
     "category": "storage",
     "content_hash": "d6bbf9a24d3ab0994049b38a69ff1ad2f4b43b9555a07bd09108d1f903ccdd50",
     "classification_confidence": "high",
-    "classification_reason": "Document is a course note about artifacts and storage operations (control code STORAGE-09), describing mechanisms, limitations, and verification for storing outputs, so it belongs in a storage topic."
+    "classification_reason": "Document is a course note about artifacts and storage operations (control code STORAGE-09), describing mechanisms, limitations, and verification for storing outputs, so it belongs in a storage topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "1f930e5c-32eb-4915-8875-ddaf44d9e0df",
@@ -561,7 +606,8 @@
     "category": "recovery",
     "content_hash": "b4fd3e3b1a814e6de18dcb454734c40e792ccbcb928a494b4241b0e1e598ae92",
     "classification_confidence": "high",
-    "classification_reason": "Document is titled \"Recovery exercise 1\" and describes a procedure to persist a cursor before resuming traversal, with control ID NEW-RECOVERY-01, clearly a recovery exercise document."
+    "classification_reason": "Document is titled \"Recovery exercise 1\" and describes a procedure to persist a cursor before resuming traversal, with control ID NEW-RECOVERY-01, clearly a recovery exercise document.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "10d2744c-8cc5-4f14-9168-32908335682e",
@@ -573,7 +619,8 @@
     "category": "recovery",
     "content_hash": "bdf57d3aa019f11b8c126aa79c22790915609108f22c1133fe4d79255547b8b6",
     "classification_confidence": "high",
-    "classification_reason": "Document is a recovery procedure (persist cursor before resuming traversal) with control NEW-RECOVERY-02, so a recovery topic fits."
+    "classification_reason": "Document is a recovery procedure (persist cursor before resuming traversal) with control NEW-RECOVERY-02, so a recovery topic fits.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "07b35041-5216-413f-b4cc-e45373948293",
@@ -585,7 +632,8 @@
     "category": "recovery",
     "content_hash": "516661e1e8c3031de31afc4107b7428f38be1cb9c827ecd23dc75a8e057f9974",
     "classification_confidence": "high",
-    "classification_reason": "The document is titled \"Recovery exercise 3\" and describes a persistence/cursor procedure with control ID NEW-RECOVERY-03, clearly belonging to a recovery topic."
+    "classification_reason": "The document is titled \"Recovery exercise 3\" and describes a persistence/cursor procedure with control ID NEW-RECOVERY-03, clearly belonging to a recovery topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "4f165974-97fd-4aae-b71e-33e02763a0bc",
@@ -597,7 +645,8 @@
     "category": "recovery",
     "content_hash": "84138254fe692b3a818fba1aa79c6a92f6c887eb29b191661334fd19baf8a94c",
     "classification_confidence": "high",
-    "classification_reason": "Document is a recovery procedure (Recovery exercise 4, control NEW-RECOVERY-04) describing persisting a cursor before resuming traversal, so it belongs in the recovery topic."
+    "classification_reason": "Document is a recovery procedure (Recovery exercise 4, control NEW-RECOVERY-04) describing persisting a cursor before resuming traversal, so it belongs in the recovery topic.",
+    "hierarchical_indexing_status": "indexed"
   },
   {
     "document_id": "69d99072-0f75-428b-ab76-dac992f97f4f",
@@ -609,6 +658,129 @@
     "category": "recovery",
     "content_hash": "da65fdb84396c916872c8b5f3da12220c3bfb3bf911a0512c100cd8ee560064c",
     "classification_confidence": "high",
-    "classification_reason": "Document is a recovery exercise (control NEW-RECOVERY-05) describing a cursor-persistence procedure, so the recovery topic fits."
+    "classification_reason": "Document is a recovery exercise (control NEW-RECOVERY-05) describing a cursor-persistence procedure, so the recovery topic fits.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "3fe439e2-1281-4657-8e92-d4972c2ca6e3",
+    "original_path": "input/lab04_initial/hybrid_retrieval.md",
+    "title": "Hybrid Retrieval",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/information_retrieval/hybrid_retrieval.md",
+    "category": "information_retrieval",
+    "content_hash": "31f720baa849d188d579ea4fd95d94995a9e4eda2bd570bec0a972b09d65f24c",
+    "classification_confidence": "high",
+    "classification_reason": "The document explains hybrid information retrieval, contrasting lexical retrieval (BM25 with term frequency and inverse document frequency) and semantic retrieval (dense embeddings), and how they combine. This clearly fits an information retrieval topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "7085f078-071f-4f5b-839f-3452ebf1ce61",
+    "original_path": "input/lab04_initial/workflow_recovery.md",
+    "title": "Workflow Recovery",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/distributed-systems/workflow_recovery.md",
+    "category": "distributed-systems",
+    "content_hash": "ee23f9a6b783ee49b39f6088f1b281a4cbe0bc88cf5373e7c25ae4cef10448b1",
+    "classification_confidence": "high",
+    "classification_reason": "Document covers distributed workflow recovery: durable execution with Temporal, retry of activities, idempotent operation identifiers, and durable checkpoints to resume interrupted work. Fits a distributed-systems topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "topic-report-97d288548800d49f160eae0b065742276e77cffb2a9486a0d0420f3646e94014",
+    "current_path": "data/_reports/topics_97d288548800d49f160eae0b065742276e77cffb2a9486a0d0420f3646e94014.md",
+    "original_path": "data/_reports/topics_97d288548800d49f160eae0b065742276e77cffb2a9486a0d0420f3646e94014.md",
+    "title": "Corpus topics 2026-12-14T22:18:00.123630+00:00",
+    "category": "_reports",
+    "content_hash": "884ae6e4d11105a695d4249a2ed17d3d1fd9973579fd579dfe57891757720104",
+    "indexing_status": "indexed",
+    "note": "Generated topic report",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "1355c7eb-14f9-4aed-80dc-55320c0f33c0",
+    "original_path": "input/lab04_growth/differential_privacy.md",
+    "title": "Differential Privacy",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/differential_privacy/differential_privacy.md",
+    "category": "differential_privacy",
+    "content_hash": "62866ae4fd3acac658b00f25be0c96c8e7925ff35a5cc963f9e1394cc77b624a",
+    "classification_confidence": "high",
+    "classification_reason": "The document defines differential privacy: its privacy guarantees, the epsilon privacy budget, the Laplace noise mechanism, and applications in privacy-preserving statistics and machine learning. It is a focused technical note on the differential privacy topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "topic-report-0806bde6de303d262fe764a044ea1c26acceba5f304b7f3d939cc2830000585d",
+    "current_path": "data/_reports/topics_0806bde6de303d262fe764a044ea1c26acceba5f304b7f3d939cc2830000585d.md",
+    "original_path": "data/_reports/topics_0806bde6de303d262fe764a044ea1c26acceba5f304b7f3d939cc2830000585d.md",
+    "title": "Corpus topics 2026-12-14T22:30:00.092059+00:00",
+    "category": "_reports",
+    "content_hash": "2bd5920f145caeec673177cdb18ee3dba045d042687510e6311ba2f4a81a9f11",
+    "indexing_status": "indexed",
+    "note": "Generated topic report",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "6e9cca91-b1c9-453d-8306-2a3accb6b7ad",
+    "original_path": "input/lab04_final/distributed_consensus.md",
+    "title": "Distributed Consensus",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/distributed-consensus/distributed_consensus.md",
+    "category": "distributed-consensus",
+    "content_hash": "a3c97ed8758a3323be4255170f96365eede907ab2c6b6e2c6fe08eef0089c9c8",
+    "classification_confidence": "high",
+    "classification_reason": "The document describes the Raft distributed consensus algorithm, covering log replication, leader election, quorum-based commit, and fault tolerance/recovery, so it belongs in a distributed-consensus topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "198c16ca-9417-4880-87c7-def6f7491f20",
+    "original_path": "input/lab04_final/retrieval_reranking.md",
+    "title": "Retrieval Reranking",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/retrieval_reranking/retrieval_reranking.md",
+    "category": "retrieval_reranking",
+    "content_hash": "841d223ad06fed706931991ad86ff03fd6c302cd32610f82a2e70ad2e38cfe47",
+    "classification_confidence": "high",
+    "classification_reason": "Document describes two-stage retrieval with cross-encoder reranking and ranking evaluation metrics (MRR, NDCG), so it belongs in a retrieval_reranking topic.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "topic-report-ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b",
+    "current_path": "data/_reports/topics_ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b.md",
+    "original_path": "data/_reports/topics_ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b.md",
+    "title": "Corpus topics 2026-12-16T20:30:00.102014+00:00",
+    "category": "_reports",
+    "content_hash": "f4ab6962ef122cb308b5994621e6482e68b716738905f9d61d170917c29716e4",
+    "indexing_status": "indexed",
+    "note": "Generated topic report",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "cc784e2e-5f83-4720-bea9-ed99d8963b2a",
+    "original_path": "input/lab04_final/marine_bioacoustics.md",
+    "title": "Marine Bioacoustics",
+    "indexing_status": "not_indexed",
+    "note": "",
+    "current_path": "data/marine_bioacoustics/marine_bioacoustics.md",
+    "category": "marine_bioacoustics",
+    "content_hash": "e8d0ed057b6db7b16628331aa5cb62fd75217e8c2c08c61ac8a1832dc8e9aeeb",
+    "classification_confidence": "high",
+    "classification_reason": "Document is entirely about marine bioacoustic monitoring (hydrophone-based passive acoustic monitoring, spectrogram analysis of whale vocalizations, and environmental/biodiversity applications), so a marine_bioacoustics topic is the appropriate, content-dependent destination.",
+    "hierarchical_indexing_status": "indexed"
+  },
+  {
+    "document_id": "topic-report-956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f",
+    "current_path": "data/_reports/topics_956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f.md",
+    "original_path": "data/_reports/topics_956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f.md",
+    "title": "Corpus topics 2026-12-16T20:40:00.081737+00:00",
+    "category": "_reports",
+    "content_hash": "a5984bafe03cfac8ccca710c9ef27d2221c7c68590a91554aac07fc809928abc",
+    "indexing_status": "indexed",
+    "note": "Generated topic report",
+    "hierarchical_indexing_status": "indexed"
   }
 ]

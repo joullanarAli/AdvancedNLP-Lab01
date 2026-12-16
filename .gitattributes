@@ -1,0 +1,7 @@
+# Preserve exact bytes for hash-verified corpus documents.
+workspace/data/** -text
+workspace/input/** -text
+test_data/lab04/** -text
+
+# Preserve execution evidence.
+traces/** -text

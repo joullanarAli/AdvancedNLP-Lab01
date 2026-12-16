@@ -1,0 +1,34 @@
+{
+  "history": [
+    {
+      "document_id": "topic-report-97d288548800d49f160eae0b065742276e77cffb2a9486a0d0420f3646e94014",
+      "path": "data/_reports/topics_97d288548800d49f160eae0b065742276e77cffb2a9486a0d0420f3646e94014.md",
+      "period": "2026-12-14T22:18:00.123630+00:00",
+      "status": "partial"
+    },
+    {
+      "document_id": "topic-report-0806bde6de303d262fe764a044ea1c26acceba5f304b7f3d939cc2830000585d",
+      "path": "data/_reports/topics_0806bde6de303d262fe764a044ea1c26acceba5f304b7f3d939cc2830000585d.md",
+      "period": "2026-12-14T22:30:00.092059+00:00",
+      "status": "partial"
+    },
+    {
+      "document_id": "topic-report-ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b",
+      "path": "data/_reports/topics_ed9081c71dbb889a73df7241a6b496d614122b75ecda058ddbfa9abf2985644b.md",
+      "period": "2026-12-16T20:30:00.102014+00:00",
+      "status": "partial"
+    },
+    {
+      "document_id": "topic-report-956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f",
+      "path": "data/_reports/topics_956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f.md",
+      "period": "2026-12-16T20:40:00.081737+00:00",
+      "status": "partial"
+    }
+  ],
+  "latest": {
+    "document_id": "topic-report-956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f",
+    "path": "data/_reports/topics_956ba6d2c52cbb8c75bd031ec3bb4b0690f9b717becdd9b79721efc57236743f.md",
+    "period": "2026-12-16T20:40:00.081737+00:00",
+    "status": "partial"
+  }
+}

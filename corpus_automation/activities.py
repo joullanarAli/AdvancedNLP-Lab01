@@ -42,5 +42,25 @@ async def analyze_topics(payload: dict) -> str:
 @activity.defn
 async def publish_topics(key: str) -> dict:
     from corpus_automation.topics import publish
-    async with writer_lock(Path.cwd()/'artifacts'/'lab04-writer.lock'):
-        return publish(Path.cwd().resolve(),key)
+
+    info = activity.info()
+
+    print(
+        "PUBLICATION WORKFLOW:", info.workflow_id,
+        "RUN:", info.workflow_run_id,
+        "ATTEMPT:", info.attempt,
+        "REPORT_KEY:", key,
+        flush=True,
+    )
+
+    async with writer_lock(
+        Path.cwd() / "artifacts" / "lab04-writer.lock"
+    ):
+        result = publish(Path.cwd().resolve(), key)
+
+    print(
+        "PUBLICATION RESULT:", result,
+        flush=True,
+    )
+
+    return result
